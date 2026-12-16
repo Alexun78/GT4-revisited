@@ -409,6 +409,15 @@ private:
                 if (!note.empty()) r.tag = note;
                 else if (!full_ls) r.tag = "needs Full lighting";
             }
+            // (the 3D picture drawn smaller and rebuilt at the screen's size from the ones before: CinemaOptions::upscale)
+            const bool taa_on = gt3r::to_lower(app.config().get("video", "temporal_aa").value_or("on")) != "off";
+            config_row(app, "Upscaling", "video", "upscaling",
+                       {{"off", "Off"}, {"quality", "Quality (67%)"}, {"balanced", "Balanced (58%)"}, {"performance", "Performance (50%)"}}, "off");
+            PageRow& up = rows_.rows.back();
+            up.enabled = cinema_ok && full_ls && taa_on;
+            if (!note.empty()) up.tag = note;
+            else if (!full_ls) up.tag = "needs Full lighting";
+            else if (!taa_on) up.tag = "needs temporal anti-aliasing";
             config_row(app, "Tire spray & dust", "video", "tire_spray",
                        {{"original", "Original"}, {"volumetric", "Volumetric"}}, "original");
             PageRow& ts = rows_.rows.back();
