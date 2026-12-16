@@ -178,6 +178,17 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   draws them: less work for the GPU), Automatic by default (Original on phones and tablets); the draw distance in races (Original: the game's own; Unlimited: the rest of the course too, in races and replays, for
   more work each frame); showroom wheels in races (cars up close get the detailed rims and tires of the car menus; off: the race
   wheels, flat rims with painted spokes; on except on phones and tablets); the 3D renderer.
+  *Picture quality* sets the rows below it together: Original (the game's own picture), High (Full lighting, volumetric
+  spray, 16x anisotropic filtering, every car's nearest model, showroom wheels) or Maximum (High with ray tracing at Full
+  and the draw distance unlimited); any other mix reads Custom, and the 3D resolution stays yours. *Lighting & shading*:
+  Original, HDR & bloom, or Full (lights, materials, car shadows, ambient occlusion, indirect light, motion blur). With
+  Full: *Ray tracing* (Off, Shadows only, Standard, Full); *Motion blur* (Off, Light, the default, or Full: how far the
+  road and the scenery blur at speed); *Temporal anti-aliasing* (On by default: each picture averaged with the ones
+  before it, smooth edges and reflections that do not shimmer); *Upscaling* (Off, Quality, Balanced, Performance: the
+  3D picture drawn at 67%, 58% or 50% of its size each way and rebuilt at its full size from the pictures before it,
+  sharpened; much faster at high resolutions, and at Quality close to the full picture). *Tire spray & dust*: Original
+  or Volumetric. These need Vulkan or Metal (not OpenGL ES); how they are drawn and what each costs is in the engine's
+  docs/dev/MODERN_RENDERING.md.
 - *Audio*: the output device; the music's and the effects' volume, on top of the game's own options (both at 100% to start, so the
   game's own option levels are what plays); whether sounds behind you
   are sent as the console sends them (one side turned over, for a surround decoder) or plain. *Your music* (below).
@@ -232,6 +243,12 @@ heat_haze = off          ; on | off (replays, as the three below)
 replay_vignette = on     ; on | off
 replay_trail = on        ; on | off
 depth_of_field = high    ; off | standard | high
+lighting_shading = original ; original | hdr | full (Vulkan or Metal)
+ray_tracing = off        ; off | shadows | standard | full (with lighting_shading = full)
+tire_spray = original    ; original | volumetric
+motion_blur = light      ; off | light | full (with lighting_shading = full)
+temporal_aa = on         ; on | off (with lighting_shading = full)
+upscaling = off          ; off | quality (67%) | balanced (58%) | performance (50%) (with full lighting and temporal_aa)
 [cameras]
 race_views = original    ; original | all
 in_car_shake = on        ; on | off

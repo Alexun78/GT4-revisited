@@ -1,3 +1,38 @@
+# Unreleased (local branch rendu-windows)
+
+Modern rendering work on top of 0.2.1, not yet released. Details, settings and measured costs: the engine's
+docs/dev/MODERN_RENDERING.md.
+
+### New
+
+- Settings > Display > Picture quality: Original, High or Maximum, setting the display rows below it together
+- With Full lighting: temporal anti-aliasing (on by default), Motion blur (Off, Light, Full; Light by default) and
+  Upscaling (Off, Quality 67%, Balanced 58%, Performance 50%: the 3D picture rebuilt at its full size from the pictures
+  before it, then sharpened)
+- From GT3 Revisited's pending work: compute-shader ray tracing (Off, Shadows only, Standard, Full), course cut-outs by
+  alpha-to-coverage, the faster pipelines of its pull requests 750 and 650
+
+### Faster
+
+- At 3840 x 2160 with Full lighting (RTX 2000 Ada, 6 cars): Special Stage Route 5 at night 16.8 ms a frame before,
+  15.3 ms now, 10.2 ms with Upscaling at Quality and 8.4 ms at Performance; Tsukuba Circuit 12.5, 12.4, 8.9 and 7.7 ms
+- Night lights: each pixel looks only at the lights that reach its slice of depth; with ray tracing off the lighting
+  shader leaves out the ray-traced paths (the lighting pass about twice as fast at night, same picture)
+- Ray tracing: lamp rays shared by neighbouring pixels at night, one ray for a car's two headlamps, one indirect ray a
+  pixel (Route 5 at night, 1920 x 1080: 14.4 to 11.6 ms)
+- The courses' animated signs and lights no longer make a new upload buffer each frame, and a frame's small uploads go
+  in one submission (the main thread's work on Route 5: 2.42 to 1.83 ms)
+- The cars' reflection map drawn in one pass instead of six, never drawing into the cube itself (for phones and
+  tablets, and the Adreno 650's flickering)
+- Phones and tablets: the lighting's G-buffer written in the scene's own pass instead of a second pass
+
+### Fixed
+
+- Music could fall behind its stream and cut out after pauses or a slow start
+- Ray tracing: bright single-pixel dots along the seams of car bodies at night
+- Full lighting: the tunnel lamps of Special Stage Route 5 lit the road greenish yellow instead of orange; volumetric
+  spray hid the car ahead; lamp highlights burnt out pale paint
+
 # GT4 Revisited 0.2.1
 
 Your own Gran Turismo mode events and championships, an Event creator, sparks and fallen leaves, the cars drawn and reflected as GT4 draws them, join links, much lighter detailed mod cars and many fixes, on GT3 Revisited 0.9.6's engine. How to start: [PLAYING.md](PLAYING.md).
