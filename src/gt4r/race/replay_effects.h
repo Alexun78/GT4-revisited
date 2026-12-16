@@ -39,6 +39,7 @@ struct ReplayEffectSettings {
     enum class TireSpray { Original, Volumetric } tire_spray = TireSpray::Original;
     float blur_amount = 0.4f; // CinemaOptions::motion_blur_amount
     bool temporal_aa = true;
+    float upscale = 1.0f; // CinemaOptions::upscale ([video] upscaling = off | quality | balanced | performance)
     bool operator==(const ReplayEffectSettings&) const = default;
     static ReplayEffectSettings load(const gt3r::IniDocument& config);
 
