@@ -121,6 +121,9 @@ bool StreamVoices::play(const std::string& path, bool repeat, float level) {
     const std::shared_ptr<Piece> piece = std::make_shared<Piece>();
     const s16 v = voice_level(level);
     piece->level[0] = piece->level[1] = v;
+    piece->clock = clock_ ? clock_ : [] {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
     // Takes the opened piece's shape (with the piece's lock held).
     const auto shape = [](Piece& p, const Opened& o) {
         p.pitch = o.pitch;
@@ -132,6 +135,7 @@ bool StreamVoices::play(const std::string& path, bool repeat, float level) {
     // Keys the voices (with the piece's lock held), each side's level on its side, silent and still while the piece is held.
     const auto key = [this](Piece& p, const Opened& o) {
         const bool held = p.held.load();
+        p.started = p.held_at = p.clock(), p.held_for = 0;
         for (int c = 0; c < p.sides; ++c) {
             gt3r::VoiceParams vp;
             vp.data = o.side[size_t(c)];
@@ -180,10 +184,7 @@ bool StreamVoices::play(const std::string& path, bool repeat, float level) {
 
     // The rest ahead of the voices (with an async start, the start too, then the voices; the disc's piece opened there
     // first). Each chunk is handed over through the mixer's lock (playing()), which the mixer takes before it renders a block.
-    std::function<double()> clock = clock_ ? clock_ : [] {
-        return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-    };
-    loader_ = std::thread([this, opened, key, shape, async, repeat, clock = std::move(clock), hook = start_hook_, piece, path]() mutable {
+    loader_ = std::thread([this, opened, key, shape, async, repeat, hook = start_hook_, piece, path]() mutable {
         try {
             gt3r::VoiceId voice;
             if (async) {
@@ -214,12 +215,13 @@ bool StreamVoices::play(const std::string& path, bool repeat, float level) {
             }
             const size_t blocks = opened->blocks;
             const double blocks_per_second = opened->blocks_per_second;
-            double played = 0, last = clock(); // seconds the voices have played (not while paused)
             for (size_t k = opened->first; k < blocks && !piece->cancel.load();) {
-                const double now = clock();
-                if (!piece->held.load()) played += now - last;
-                last = now;
-                const size_t due = size_t(std::ceil((played + kAhead) * blocks_per_second));
+                double played = 0; // seconds the voices have played (not while paused)
+                {
+                    std::lock_guard<std::mutex> lock(piece->m);
+                    played = piece->played();
+                }
+                const size_t due = size_t(std::ceil((std::max(played, 0.0) + kAhead) * blocks_per_second));
                 if (k >= due) {
                     std::unique_lock<std::mutex> lock(piece->m);
                     piece->cv.wait_for(lock, std::chrono::milliseconds(100), [&piece] { return piece->cancel.load(); });
@@ -244,8 +246,11 @@ void StreamVoices::pause(bool paused) {
     if (paused == paused_ || !piece_) return;
     paused_ = paused;
     Piece& p = *piece_;
-    p.held = paused;
     std::lock_guard<std::mutex> lock(p.m); // (not keyed yet: they start as held says)
+    const double now = p.clock();
+    if (paused) p.held_at = now;
+    else p.held_for += now - p.held_at;
+    p.held = paused;
     for (int c = 0; c < p.sides; ++c) {
         if (!p.voice[c].valid()) continue;
         if (paused) {

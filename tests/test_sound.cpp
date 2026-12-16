@@ -1181,6 +1181,42 @@ TEST(sound_stream_voices_on_disc) {
     CHECK(!streams.playing() && late == 0);
 }
 
+// The loader counts what the voices have played from when they were keyed, and leaves out the pauses exactly: a thread that
+// gets its first turn late, and many short pauses, take nothing off the four seconds it keeps ahead.
+TEST(sound_stream_loader_keeps_its_lead_on_disc) {
+    Disc* gt4 = nullptr;
+    for (Disc* d : test::reference_discs())
+        if (d->info().game == Game::GT4) gt4 = d;
+    if (!gt4) SKIP("needs the Gran Turismo 4 disc (GT4R_DISC)");
+    gt3r::Vfs vfs(&gt4->volume());
+    audio::OfflineSound s(false);
+    audio::StreamVoices streams(s.mixer(), vfs);
+    std::atomic<double> now{0};
+    streams.set_clock([&now] { return now.load(); });
+    const std::string path = "bgm/us/gt4qm-02.ads";
+    const gt3r::AdsHeader h = gt3r::AdsHeader::parse(disc_file(*gt4, path));
+    const double block = double(h.interleave) / (double(h.sample_rate) / 28.0 * 16.0);
+    const auto reads = [&streams](double seconds) {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (streams.read_seconds() < seconds && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        return streams.read_seconds() >= seconds;
+    };
+    CHECK(streams.play(path, false, 0.3f));
+    now = 3.0; // (before the loader's first turn)
+    CHECK(reads(3.0 + audio::StreamVoices::kAhead - block));
+    double played = 3.0;
+    for (int i = 0; i < 20; ++i) { // 0.2 s played, then 1 s held, quicker than the loader looks
+        now = now + 0.2, played += 0.2;
+        streams.pause(true);
+        now = now + 1.0;
+        streams.pause(false);
+    }
+    CHECK(reads(played + audio::StreamVoices::kAhead - block));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    CHECK(streams.read_seconds() <= played + audio::StreamVoices::kAhead + 2 * block); // (and the pauses are not read ahead for)
+    streams.stop();
+}
+
 // An async start (set_async_start): the voices are keyed on the loader once the piece's start is read; a piece stopped
 // before that keys none, and its loader ends on its own and is joined.
 TEST(sound_stream_voices_async_stop_on_disc) {

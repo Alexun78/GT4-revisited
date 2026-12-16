@@ -60,7 +60,7 @@ public:
     static constexpr double kAhead = 4.0;
     // The clock the loader keeps ahead of, in seconds: the steady clock when none is given (a mixer
     // rendering in real time); a mixer rendered by hand, or faster than real time, gives the time it
-    // has rendered. Called on the loader's thread; applies from the next play().
+    // has rendered. Called on the loader's thread, and in play() and pause(); applies from the next play().
     void set_clock(std::function<double()> seconds) { clock_ = std::move(seconds); }
     // Seconds of the playing piece read so far (0 when it was read whole at its start, or after
     // stop()).
@@ -86,6 +86,14 @@ private:
         int sides = 0;
         bool mono = false; // a one-sided piece: one voice on both sides
         double blocks_per_second = 0;
+        // (m) When the voices were keyed and how long they have been held since, by the piece's clock: what they have
+        // played, whenever the loader's thread gets its turn.
+        std::function<double()> clock;
+        double started = 0, held_at = 0, held_for = 0;
+        double played() const {
+            const double now = clock();
+            return now - started - held_for - (held.load() ? now - held_at : 0.0);
+        }
     };
     void reap(bool all);
 
