@@ -1,6 +1,7 @@
 #include "gt4r/race/replay_effects.h"
 
 #include "base/config.h"
+#include "race/cinema_scene.h"
 #include "race/sun_glare.h"
 
 #include <algorithm>
@@ -108,6 +109,8 @@ ReplayEffectSettings ReplayEffectSettings::load(const gt3r::IniDocument& config)
                   : rt == "full" ? RayTracing::Full
                                  : RayTracing::Off;
     s.tire_spray = word("tire_spray", "original") == "volumetric" ? TireSpray::Volumetric : TireSpray::Original;
+    s.blur_amount = gt3r::race::motion_blur_amount(config);
+    s.temporal_aa = word("temporal_aa", "on") != "off";
     return s;
 }
 
@@ -154,6 +157,8 @@ void ReplayEffects::apply(gt3r::render::DrawOptions& o, const ViewPose& pose, co
     o.cinema.tier4 = s.use_volumetric_spray();
     o.cinema.rt_mode = s.rt_mode();
     o.cinema.motion_blur = s.use_shutter_blur();
+    o.cinema.motion_blur_amount = s.blur_amount;
+    o.cinema.temporal_aa = s.use_full_lighting() && s.temporal_aa;
     o.cinema.bokeh_dof = false;
     if (view.replay) {
         if (s.depth_of_field != ReplayEffectSettings::DepthOfField::Off && pose.depth_of_field) {

@@ -361,6 +361,14 @@ private:
             rt.enabled = cinema_ok && full_ls;
             if (!note.empty()) rt.tag = note;
             else if (!full_ls) rt.tag = "needs Full lighting";
+            for (int k = 0; k < 2; ++k) {
+                if (k == 0) config_row(app, "Motion blur", "video", "motion_blur", {{"off", "Off"}, {"light", "Light"}, {"full", "Full"}}, "light");
+                else config_row(app, "Temporal anti-aliasing", "video", "temporal_aa", {{"off", "Off"}, {"on", "On"}}, "on");
+                PageRow& r = rows_.rows.back();
+                r.enabled = cinema_ok && full_ls;
+                if (!note.empty()) r.tag = note;
+                else if (!full_ls) r.tag = "needs Full lighting";
+            }
             config_row(app, "Tire spray & dust", "video", "tire_spray",
                        {{"original", "Original"}, {"volumetric", "Volumetric"}}, "original");
             PageRow& ts = rows_.rows.back();

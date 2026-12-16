@@ -28,6 +28,8 @@ namespace gt4r::race {
 //   lighting_shading = original | hdr | full (default original)
 //   ray_tracing = off | shadows | standard | full (default off; requires lighting_shading = full)
 //   tire_spray = original | volumetric (default original)
+//   motion_blur = off | light | full (default light): the shutter blur's length; temporal_aa = on | off (default on);
+//       both with lighting_shading = full
 struct ReplayEffectSettings {
     bool haze = false, vignette = true, trail = true;
     enum class MotionBlur { Off, Trail, Shutter } motion_blur = MotionBlur::Shutter;
@@ -35,6 +37,8 @@ struct ReplayEffectSettings {
     enum class LightingShading { Original, Hdr, Full } lighting_shading = LightingShading::Original;
     enum class RayTracing { Off, Shadows, Standard, Full } ray_tracing = RayTracing::Off;
     enum class TireSpray { Original, Volumetric } tire_spray = TireSpray::Original;
+    float blur_amount = 0.4f; // CinemaOptions::motion_blur_amount
+    bool temporal_aa = true;
     bool operator==(const ReplayEffectSettings&) const = default;
     static ReplayEffectSettings load(const gt3r::IniDocument& config);
 
@@ -45,7 +49,7 @@ struct ReplayEffectSettings {
     bool use_ps2_trail() const {
         return motion_blur == MotionBlur::Trail || (motion_blur == MotionBlur::Shutter && !use_full_lighting());
     }
-    bool use_shutter_blur() const { return use_full_lighting() && motion_blur == MotionBlur::Shutter; }
+    bool use_shutter_blur() const { return use_full_lighting() && motion_blur == MotionBlur::Shutter && blur_amount > 0; }
     // The engine's optional passes draw them (GpuContext::prepare_cinema builds their pipelines).
     bool use_engine_passes() const { return use_hdr() || use_volumetric_spray(); }
 };
