@@ -111,7 +111,8 @@ ReplayEffectSettings ReplayEffectSettings::load(const gt3r::IniDocument& config)
     s.tire_spray = word("tire_spray", "original") == "volumetric" ? TireSpray::Volumetric : TireSpray::Original;
     s.blur_amount = gt3r::race::motion_blur_amount(config);
     s.temporal_aa = word("temporal_aa", "on") != "off";
-    s.dlss = gt3r::render::dlss::setting_from_words(word("upscaler", "off"), word("dlss_mode", "quality"));
+    s.upscale = gt3r::race::upscale_share(config);
+    s.dlss = gt3r::render::dlss::setting_from_words(word("upscaler", "temporal"), word("upscaling", "off"));
     return s;
 }
 
@@ -131,7 +132,9 @@ std::string describe(const ReplayEffectSettings& s) {
     if (s.use_volumetric_spray())
         out += ", tire_spray volumetric";
     if (s.dlss.on)
-        out += std::string(", upscaler dlss, dlss_mode ") + gt3r::render::dlss::mode_word(s.dlss.mode);
+        out += std::string(", upscaler dlss, upscaling ") + gt3r::render::dlss::mode_word(s.dlss.mode);
+    else if (s.upscale < 0.999f)
+        out += std::string(", upscaling ") + (s.upscale > 0.62f ? "quality" : s.upscale > 0.54f ? "balanced" : "performance");
     return out;
 }
 
@@ -164,6 +167,10 @@ void ReplayEffects::apply(gt3r::render::DrawOptions& o, const ViewPose& pose, co
     o.cinema.temporal_aa = s.use_full_lighting() && (s.temporal_aa || s.dlss.on);
     o.cinema.dlss = s.use_full_lighting() && s.dlss.on;
     o.cinema.dlss_mode = s.dlss.mode;
+    // The scene drawn smaller: at DLSS's own share for its mode where it runs, else at the built-in upscaling's.
+    o.cinema.upscale = o.cinema.dlss && gt3r::render::dlss::available() ? gt3r::render::dlss::render_share(s.dlss.mode)
+                     : o.cinema.temporal_aa                             ? s.upscale
+                                                                        : 1.0f;
     o.cinema.bokeh_dof = false;
     if (view.replay) {
         if (s.depth_of_field != ReplayEffectSettings::DepthOfField::Off && pose.depth_of_field) {
