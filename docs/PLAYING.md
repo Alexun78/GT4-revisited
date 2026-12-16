@@ -739,6 +739,21 @@ Record plays the replay again from its start and writes `videos/gt4r-video-<date
 screen shows each frame as it builds above a progress panel, and Circle, Start or a tap on the panel stops it, keeping the
 frames written. Back returns to the photo mode. The export is the shared engine's (GT3 Revisited's works the same way).
 
+## NVIDIA DLSS
+
+Builds made with `GT3R_DLSS` (Windows) can rebuild the 3D picture with NVIDIA DLSS on an NVIDIA RTX graphics card,
+in the place of the game's own temporal anti-aliasing and upscaling. Settings > Display, with **Lighting & shading** at
+Full:
+
+| Setting | `config.ini [video]` | Choices |
+|---|---|---|
+| **Upscaler** | `upscaler` | Built-in (`temporal`, the default), NVIDIA DLSS (`dlss`) |
+| **Upscaling** | `upscaling` | Off (with NVIDIA DLSS: DLAA, the picture at its own size), Quality (67%), Balanced (58%), Performance (50%), and with NVIDIA DLSS Ultra Performance (33%) |
+
+The Upscaler row is greyed, with the reason beside it, when DLSS cannot run: another build, no NVIDIA RTX card, an old
+driver, or NVIDIA's files (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`, `nvngx_dlss.dll`) missing next to
+`gt4r.exe`. The game then keeps its own. Details, measurements and NVIDIA's license: the engine's `docs/dev/DLSS.md`.
+
 ## Known problems
 
 The ones a player meets first:
