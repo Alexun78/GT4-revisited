@@ -126,6 +126,10 @@ public:
     }
     void set_video(const settings::Video& v);
     bool renderer_needs_restart() const { return video_.gpu != video_started_; }
+    // The HDR settings differ from those the 2D renderer started with (they are taken at the start).
+    bool hdr_needs_restart() const {
+        return video_.hdr != hdr_started_.hdr || video_.hdr_peak_nits != hdr_started_.hdr_peak_nits || video_.hdr_ui_nits != hdr_started_.hdr_ui_nits;
+    }
     bool fullscreen() const;
     double refresh_rate() const; // the display's, 0 when it is not known
     // "Display: ..." in the log (the window, the display's rate and the [video] settings) when it differs from the last one written:
@@ -358,6 +362,7 @@ private:
     settings::Video video_;
     bool mods_squeezed_ = false; // (use_texture_packs)
     settings::Gpu video_started_ = settings::Gpu::Automatic;
+    settings::Video hdr_started_; // (its hdr settings: hdr_needs_restart)
     Sound sound_settings_;
     settings::RunMode run_;
     bool scripted_ = false; // run_'s

@@ -748,7 +748,7 @@ void MenuCars::composite_backdrops(const SDL_FRect& page_rect, float opacity) {
         if (!t) continue;
         SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaModFloat(t, t == stage_target_.texture ? opacity : opacity * 76.0f / 128);
-        SDL_RenderTexture(r, t, nullptr, &page_rect);
+        render::render_picture(r, t, nullptr, &page_rect);
     }
 }
 
@@ -1019,7 +1019,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
             mirror_view_->draw_to(mirror_target_.gpu, tw, th, view * flip, proj, under, mirrored, mo, nullptr, smaller)) {
             SDL_SetTextureBlendMode(mirror_target_.texture, SDL_BLENDMODE_ADD);
             SDL_SetTextureAlphaModFloat(mirror_target_.texture, o.composite_alpha * 0.3f);
-            SDL_RenderTexture(r, mirror_target_.texture, nullptr, &page_rect);
+            render::render_picture(r, mirror_target_.texture, nullptr, &page_rect);
         }
     }
     items_.insert(items_.end(), sets.begin(), sets.end());

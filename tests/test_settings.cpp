@@ -61,6 +61,29 @@ TEST(settings_smoke_picture) {
     CHECK(Video::load(ini) == Video{});
 }
 
+// The HDR output: off unless the config says auto or on (the shared engine's render/video_settings.h), with the peak and
+// the menus' white in nits (0: the display's; else 80 .. 10000).
+TEST(settings_hdr_output) {
+    CHECK(Video{}.hdr == 0 && Video{}.hdr_peak_nits == 0 && Video{}.hdr_ui_nits == 0);
+    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nhdr = Auto\n")).hdr == 1);
+    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nhdr = on\n")).hdr == 2);
+    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nhdr = bright\n")).hdr == 0);
+    const Video n = Video::load(gt3r::IniDocument::parse("[video]\nhdr_peak_nits = 20000\nhdr_ui_nits = 12\n"));
+    CHECK(n.hdr_peak_nits == 10000 && n.hdr_ui_nits == 80);
+    CHECK(Video::load(gt3r::IniDocument::parse("[video]\nhdr_peak_nits = lots\n")).hdr_peak_nits == 0);
+    gt3r::IniDocument ini;
+    Video v;
+    v.hdr = 1, v.hdr_peak_nits = 1000, v.hdr_ui_nits = 200;
+    v.save(ini);
+    CHECK(ini.get("video", "hdr") == std::optional<std::string>("auto"));
+    CHECK(ini.get("video", "hdr_peak_nits") == std::optional<std::string>("1000"));
+    CHECK(Video::load(ini) == v);
+    Video{}.save(ini);
+    CHECK(ini.get("video", "hdr") == std::optional<std::string>("off"));
+    CHECK(!ini.get("video", "hdr_peak_nits") && !ini.get("video", "hdr_ui_nits"));
+    CHECK(Video::load(ini) == Video{});
+}
+
 // The cars' reflections: Automatic unless the config says pixel or triangle (the shared engine's words, render/car_reflections.h).
 TEST(settings_car_reflections) {
     CHECK(Video{}.car_reflections == CarReflections::Automatic);

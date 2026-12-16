@@ -100,6 +100,10 @@ struct Video {
     CarReflections car_reflections = CarReflections::Automatic;
     MenuCarStage menu_car_stage = MenuCarStage::Automatic; // (taken at each picture)
     float gamma = 1.0f;
+    // HDR output (the engine's render/video_settings.h hdr_settings: [video] hdr = off | auto | on, hdr_peak_nits,
+    // hdr_ui_nits; 0 nits: as the display reports them). Taken at the start.
+    int hdr = 0;
+    float hdr_peak_nits = 0, hdr_ui_nits = 0;
     gt3r::platform::Aspect aspect = gt3r::platform::Aspect::Fill; // (16:9 and 4:3 are the player's choices)
     // A two-player race's halves: one above the other, or side by side (a picture narrower than 16:9: above each other all the same).
     bool split_side_by_side = false;

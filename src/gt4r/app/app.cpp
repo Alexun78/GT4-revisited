@@ -276,6 +276,8 @@ bool App::init(int argc, char** argv) {
     gpu.angle = video_.gpu != settings::Gpu::GlesDriver;
     // A stencil for the cars' reflections per pixel (CarVisual::Options::frame_alpha), where the setting asks for it
     gpu.stencil = gt3r::render::wants_per_pixel(video_.car_reflections, gt3r::platform::is_mobile());
+    // HDR output ([video] hdr, at the start)
+    gpu.hdr_output = video_.hdr, gpu.hdr_peak_nits = video_.hdr_peak_nits, gpu.hdr_ui_nits = video_.hdr_ui_nits;
     bool use_gpu = video_.gpu != settings::Gpu::Off;
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]) == "--no-gpu") use_gpu = false;

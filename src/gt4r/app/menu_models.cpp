@@ -221,7 +221,7 @@ bool MenuModels::draw_kept(Face& f, const SDL_FRect& shown, const SDL_FRect& src
     // As View3D lays its picture over the page: a transparent clear, so blended, at the face's opacity.
     SDL_SetTextureBlendMode(p.texture, SDL_BLENDMODE_BLEND);
     SDL_SetTextureAlphaModFloat(p.texture, std::clamp(opacity, 0.0f, 1.0f));
-    SDL_RenderTexture(app_.renderer(), p.texture, &src, &shown);
+    render::render_picture(app_.renderer(), p.texture, &src, &shown);
     return true;
 }
 
