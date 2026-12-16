@@ -281,6 +281,7 @@ private:
         gamma.other = [set] { set([](auto& n) { n.gamma = 1.0f; }); }, gamma.other_hint = "unchanged";
         gamma.enabled = app.gpu() != nullptr;
 
+        picture_quality(app, v, set);
         const std::vector<int> levels = app.gpu() ? app.gpu()->msaa_levels() : std::vector<int>{1, 2, 4, 8};
         const int in_use = app.gpu() ? app.gpu()->msaa() : v.msaa;
         std::vector<std::string> names;
@@ -362,7 +363,7 @@ private:
             if (!note.empty()) rt.tag = note;
             else if (!full_ls) rt.tag = "needs Full lighting";
             for (int k = 0; k < 2; ++k) {
-                if (k == 0) config_row(app, "Motion blur", "video", "motion_blur", {{"off", "Off"}, {"light", "Light"}, {"full", "Full"}}, "light");
+                if (k == 0) config_row(app, "Motion blur length", "video", "motion_blur", {{"off", "Off"}, {"light", "Light"}, {"full", "Full"}}, "light");
                 else config_row(app, "Temporal anti-aliasing", "video", "temporal_aa", {{"off", "Off"}, {"on", "On"}}, "on");
                 PageRow& r = rows_.rows.back();
                 r.enabled = cinema_ok && full_ls;
@@ -605,6 +606,53 @@ private:
 
     // The race reads these from the config as it starts and as its pause closes (race/replay_effects.h). `otherwise`:
     // the value while the config has none of `options`.
+    // The rows below it set together: the original game's picture, the engine's lighting (High), and everything it draws,
+    // ray tracing included (Maximum: 4x MSAA too, as the temporal anti-aliasing makes 8x look the same). Another mix reads Custom; the 3D resolution stays the player's.
+    template <class Video, class Set>
+    void picture_quality(App& app, const Video& v, Set set) {
+        struct Level {
+            const char* name;
+            const char* words[3]; // lighting_shading, ray_tracing, tire_spray
+            int msaa, anisotropy;
+            settings::CarDetail detail;
+            settings::DrawDistance distance;
+            bool wheels;
+        };
+        static constexpr const char* kKeys[3] = {"lighting_shading", "ray_tracing", "tire_spray"};
+        static constexpr const char* kPlain[3] = {"original", "off", "original"};
+        static constexpr Level kLevels[3] = {
+            {"Original", {"original", "off", "original"}, 4, 4, settings::CarDetail::Original, settings::DrawDistance::Original, false},
+            {"High", {"full", "off", "volumetric"}, 4, 16, settings::CarDetail::Full, settings::DrawDistance::Original, true},
+            {"Maximum", {"full", "full", "volumetric"}, 4, 16, settings::CarDetail::Full, settings::DrawDistance::Unlimited, true}};
+        App* a = &app;
+        const int most = app.gpu() && !app.gpu()->msaa_levels().empty() ? app.gpu()->msaa_levels().back() : 8;
+        std::vector<std::string> names;
+        size_t at = 3;
+        for (size_t i = 0; i < 3; ++i) {
+            const Level& l = kLevels[i];
+            names.push_back(l.name);
+            bool same = v.msaa == std::min(l.msaa, most) && v.anisotropy == l.anisotropy && v.car_detail == l.detail &&
+                        v.draw_distance == l.distance && v.showroom_wheels == l.wheels;
+            for (int k = 0; k < 3; ++k) same = same && gt3r::to_lower(app.config().get("video", kKeys[k]).value_or(kPlain[k])) == l.words[k];
+            if (same) at = i;
+        }
+        if (at == 3) names.push_back("Custom");
+        PageRow& r = rows_.choice("Picture quality", names, at, [a, set, most](size_t i) {
+            if (i >= 3) return;
+            const Level& l = kLevels[i];
+            for (int k = 0; k < 3; ++k) a->config().set("video", kKeys[k], l.words[k]);
+            set([&](auto& n) {
+                n.msaa = std::min(l.msaa, most), n.anisotropy = l.anisotropy, n.car_detail = l.detail;
+                n.draw_distance = l.distance, n.showroom_wheels = l.wheels;
+            });
+            a->save_config();
+            a->prepare_rendering_passes();
+            a->log_display();
+        });
+        r.enabled = app.gpu() && app.gpu()->cinema_supported();
+        if (!r.enabled) r.tag = "needs Vulkan or Metal";
+    }
+
     void config_row(App& app, const char* label, const char* section, const char* key, const std::vector<std::pair<std::string, std::string>>& options, const char* otherwise) {
         App* a = &app;
         std::string now = gt3r::to_lower(app.config().get(section, key).value_or(otherwise));
