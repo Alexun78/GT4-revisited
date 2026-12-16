@@ -2046,6 +2046,7 @@ void RaceWorld::render(Ui& ui, const SDL_FRect& rect, std::span<const race::CarS
     Impl::ViewState& v = m.views[first_view ? 0 : 1];
     if (!v.view) v.view = std::make_unique<render::View3D>(*app_.gpu());
     const float aspect = rect.w / std::max(rect.h, 1.0f);
+    app_.gpu()->gather_uploads(true); // (the moving models' and the animated textures', in one submission)
     Scene scene = collect(cars, pose, focus, hidden, half, aspect, rect.h);
     // The camera's near plane, where the guard band clips too (docs/formats/camera.md "Near and far"). (The backdrop's far plane
     // lies a hundred times as far as the scenery's.)
@@ -2058,6 +2059,7 @@ void RaceWorld::render(Ui& ui, const SDL_FRect& rect, std::span<const race::CarS
             proj = render::translate({2.0f * lens_->jitter_x / float(v.view->pixel_width()), 2.0f * lens_->jitter_y / float(v.view->pixel_height()), 0}) * proj;
     }
     draw_view(ui, *v.view, rect, cars, pose, proj, render::Frustum::symmetric(pose.fovy(aspect), aspect), scene);
+    app_.gpu()->gather_uploads(false);
     if (v.frame == 5) {
         const race::CarState& me = cars[std::min(focus, cars.size() - 1)];
         app_.log_display();
