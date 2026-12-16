@@ -21,8 +21,10 @@ Revisited's engine and includes the components below; their notices follow.
 | [Khronos](https://github.com/KhronosGroup/OpenGL-Registry) OpenGL ES 3.0 headers | — | MIT and Apache 2.0 | building the OpenGL ES renderer (Windows, Linux) |
 | [ANGLE](https://chromium.googlesource.com/angle/angle) | vcpkg's port | BSD-3-Clause (`LICENSE-ANGLE.txt`) | OpenGL ES on Direct3D 11; Windows package only (`libEGL.dll`, `libGLESv2.dll`) |
 | [OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK) by The Khronos Group | 1.1.65 | Apache 2.0 | finding the VR headset's software; the Meta Quest APK (`libopenxr_loader.so`), the PC VR package (`openxr_loader.dll`) and the Linux arm64 VR package (`lib/libopenxr_loader.so.1`) only |
+| [NVIDIA Streamline](https://github.com/NVIDIA-RTX/Streamline) | 2.14.16 | MIT (`streamline.license.txt`) | NVIDIA DLSS; `GT3R_DLSS` builds only (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`) |
+| [NVIDIA DLSS](https://developer.nvidia.com/rtx/dlss) (`nvngx_dlss.dll`, from Streamline's SDK) | 310.9.16 | NVIDIA DLSS SDK license (`nvngx_dlss.license.txt`) | DLSS Super Resolution and DLAA on NVIDIA RTX cards; `GT3R_DLSS` builds only. NVIDIA DLSS is a trademark of NVIDIA Corporation |
 
-SDL, zlib, libchdr with its dependencies, Speex and the OpenXR loader are fetched at build time from pinned versions and
+SDL, zlib, libchdr with its dependencies, Speex, the OpenXR loader and NVIDIA Streamline with DLSS are fetched at build time from pinned versions and
 are not part of this repository; the texts below are those of the pinned versions. The fonts'
 licenses and ANGLE's ship beside the program as the files named above.
 

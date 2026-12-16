@@ -20,6 +20,7 @@
 #include "formats/pcsx2_textures.h"
 #include "app/text_keyboard.h"
 #include "race/custom_cameras.h"
+#include "render/dlss.h"
 
 #include "base/file.h"
 #include "base/log.h"
@@ -369,6 +370,29 @@ private:
                 r.enabled = cinema_ok && full_ls;
                 if (!note.empty()) r.tag = note;
                 else if (!full_ls) r.tag = "needs Full lighting";
+            }
+            {
+                // NVIDIA DLSS (render/dlss.h) in the temporal anti-aliasing's place: greyed, with why, where it cannot
+                // run (another build, no NVIDIA RTX card, its DLLs missing); a choice made before stays shown.
+                namespace dlss = gt3r::render::dlss;
+                const dlss::Setting chosen = dlss::setting_from_words(app.config().get("video", "upscaler").value_or("off"),
+                                                                       app.config().get("video", "dlss_mode").value_or("quality"));
+                config_row(app, "Upscaler", "video", "upscaler", {{"off", "Built-in"}, {"dlss", "NVIDIA DLSS"}}, "off");
+                PageRow& up = rows_.rows.back();
+                up.enabled = cinema_ok && full_ls && (dlss::available() || chosen.on);
+                if (!note.empty()) up.tag = note;
+                else if (!full_ls) up.tag = "needs Full lighting";
+                else if (!dlss::available()) up.tag = dlss::unavailable_tag();
+                config_row(app, "DLSS mode", "video", "dlss_mode",
+                           {{"dlaa", "DLAA"}, {"quality", "Quality"}, {"balanced", "Balanced"}, {"performance", "Performance"},
+                            {"ultra_performance", "Ultra Performance"}},
+                           "quality");
+                PageRow& mode = rows_.rows.back();
+                mode.enabled = cinema_ok && full_ls && chosen.on && dlss::available();
+                if (!note.empty()) mode.tag = note;
+                else if (!full_ls) mode.tag = "needs Full lighting";
+                else if (!dlss::available()) mode.tag = dlss::unavailable_tag();
+                else if (!chosen.on) mode.tag = "with NVIDIA DLSS";
             }
             config_row(app, "Tire spray & dust", "video", "tire_spray",
                        {{"original", "Original"}, {"volumetric", "Volumetric"}}, "original");

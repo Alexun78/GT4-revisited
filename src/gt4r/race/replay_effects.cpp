@@ -111,6 +111,7 @@ ReplayEffectSettings ReplayEffectSettings::load(const gt3r::IniDocument& config)
     s.tire_spray = word("tire_spray", "original") == "volumetric" ? TireSpray::Volumetric : TireSpray::Original;
     s.blur_amount = gt3r::race::motion_blur_amount(config);
     s.temporal_aa = word("temporal_aa", "on") != "off";
+    s.dlss = gt3r::render::dlss::setting_from_words(word("upscaler", "off"), word("dlss_mode", "quality"));
     return s;
 }
 
@@ -129,6 +130,8 @@ std::string describe(const ReplayEffectSettings& s) {
         out += std::string(", ray_tracing ") + (s.ray_tracing == R::Shadows ? "shadows" : s.ray_tracing == R::Standard ? "standard" : "full");
     if (s.use_volumetric_spray())
         out += ", tire_spray volumetric";
+    if (s.dlss.on)
+        out += std::string(", upscaler dlss, dlss_mode ") + gt3r::render::dlss::mode_word(s.dlss.mode);
     return out;
 }
 
@@ -158,7 +161,9 @@ void ReplayEffects::apply(gt3r::render::DrawOptions& o, const ViewPose& pose, co
     o.cinema.rt_mode = s.rt_mode();
     o.cinema.motion_blur = s.use_shutter_blur();
     o.cinema.motion_blur_amount = s.blur_amount;
-    o.cinema.temporal_aa = s.use_full_lighting() && s.temporal_aa;
+    o.cinema.temporal_aa = s.use_full_lighting() && (s.temporal_aa || s.dlss.on);
+    o.cinema.dlss = s.use_full_lighting() && s.dlss.on;
+    o.cinema.dlss_mode = s.dlss.mode;
     o.cinema.bokeh_dof = false;
     if (view.replay) {
         if (s.depth_of_field != ReplayEffectSettings::DepthOfField::Off && pose.depth_of_field) {
