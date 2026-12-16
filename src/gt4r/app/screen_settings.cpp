@@ -21,6 +21,7 @@
 #include "app/text_keyboard.h"
 #include "race/custom_cameras.h"
 #include "render/dlss.h"
+#include "render/frame_gen.h"
 
 #include "base/file.h"
 #include "base/log.h"
@@ -397,6 +398,16 @@ private:
                 if (!note.empty()) up.tag = note;
                 else if (!full_ls) up.tag = "needs Full lighting";
                 else if (!up.enabled) up.tag = "needs temporal anti-aliasing";
+                // NVIDIA frame generation (render/frame_gen.h): a picture made between two of the game's in races, with
+                // NVIDIA DLSS; greyed, with why, without a GeForce RTX 40 or later (or Reflex's files).
+                namespace fg = gt3r::render::frame_gen;
+                config_row(app, "Frame generation", "video", "frame_generation", {{"off", "Off"}, {"on", "On (NVIDIA DLSS)"}}, "off");
+                PageRow& gen = rows_.rows.back();
+                gen.enabled = cinema_ok && full_ls && dlss_on && fg::available();
+                if (!note.empty()) gen.tag = note;
+                else if (!full_ls) gen.tag = "needs Full lighting";
+                else if (!fg::available()) gen.tag = fg::unavailable_tag();
+                else if (!dlss_on) gen.tag = "with NVIDIA DLSS";
             }
             config_row(app, "Tire spray & dust", "video", "tire_spray",
                        {{"original", "Original"}, {"volumetric", "Volumetric"}}, "original");

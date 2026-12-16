@@ -749,10 +749,12 @@ Full:
 |---|---|---|
 | **Upscaler** | `upscaler` | Built-in (`temporal`, the default), NVIDIA DLSS (`dlss`) |
 | **Upscaling** | `upscaling` | Off (with NVIDIA DLSS: DLAA, the picture at its own size), Quality (67%), Balanced (58%), Performance (50%), and with NVIDIA DLSS Ultra Performance (33%) |
+| **Frame generation** | `frame_generation` | Off (the default), On (NVIDIA DLSS): a picture made between two of the game's in races, with NVIDIA Reflex; needs NVIDIA DLSS above and a GeForce RTX 40 series card or later. The HUD and the menus are shown as the game draws them, never made up between two pictures. |
 
 The Upscaler row is greyed, with the reason beside it, when DLSS cannot run: another build, no NVIDIA RTX card, an old
 driver, or NVIDIA's files (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`, `nvngx_dlss.dll`) missing next to
-`gt4r.exe`. The game then keeps its own. Details, measurements and NVIDIA's license: the engine's `docs/dev/DLSS.md`.
+`gt4r.exe` (Frame generation also needs `sl.dlss_g.dll`, `nvngx_dlssg.dll`, `sl.reflex.dll`, `sl.pcl.dll` and
+`NvLowLatencyVk.dll`). The game then keeps its own. Details, measurements and NVIDIA's license: the engine's `docs/dev/DLSS.md`.
 
 ## Known problems
 
