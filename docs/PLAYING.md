@@ -244,7 +244,7 @@ car_reflection_method = auto ; auto (phones and tablets: triangle) | pixel | tri
 menu_models = screen     ; screen (at the 3D resolution) | console (640x448)
 menu_car_stage = auto    ; auto (phones and tablets: smaller) | full | smaller (Menu car reflections: Enhanced, Original)
 gpu = auto               ; auto | gles | gles_driver | off
-gpu_driver = system      ; system | the file name (without .zip) of an AdrenoTools package in drivers/ (Android, Adreno: "Custom GPU drivers")
+gpu_driver = system      ; system | the file name (without .zip) of an AdrenoTools package in drivers/ (Android: "Custom GPU drivers")
 texture_packs = on       ; on | off
 car_detail = original    ; original (the game's own rule) | high (more while the frame rate holds) | full (every car's nearest model)
 generate_mod_lods = off  ; on: simpler far models made for detailed .glb mod cars without their own (car_detail original, high)
@@ -786,8 +786,9 @@ driver, or NVIDIA's files (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`, 
 
 ## Custom GPU drivers (Android)
 
-Phones and tablets with a Qualcomm Adreno GPU can run the game on another Vulkan driver than the system's, e.g. Mesa's
-Turnip, as the Switch and Windows emulators do (Eden, Yuzu, Winlator). The driver comes as an AdrenoTools package: a
+Phones and tablets with a Qualcomm Adreno or an Arm Mali GPU can run the game on another Vulkan driver than the system's:
+Mesa's Turnip for Adreno, or [malisx2](https://github.com/bmdhacks/malisx2) (MIT, made for the ARMSX2 emulator) for Mali-G31
+to G720 on Arm's own kernel driver, as the emulators do (Eden, Yuzu, Winlator, ARMSX2). The driver comes as an AdrenoTools package: a
 `.zip` holding a `meta.json` and the driver's library (`libvulkan_freedreno.so` for Turnip); unpack nothing.
 
 1. Copy the `.zip` into the `drivers` folder of the game's data folder (create it): in the Files app, *GT4 Revisited >
@@ -816,7 +817,8 @@ the game starts on the system's driver; the Settings row then says *not loaded*.
 and is closed) before it has shown 300 frames on the package, the next start is on the system's driver, once, and the log
 says so; the one after tries the package again. To stop using a driver that crashes the game, set
 `gpu_driver = system` again in `config.ini` (or remove the `.zip`). Only the Android arm64 build (the APK on phones and
-tablets) has the row; Turnip packages are for Adreno GPUs only (6xx, 7xx and 8xx: check the package's notes for yours).
+tablets) has the row. Turnip packages are for Adreno GPUs only (6xx, 7xx and 8xx: check the package's notes for yours),
+malisx2 for Mali GPUs only (its zip, e.g. `malisx2-0.7.1-11f03ca291.zip`: `gpu_driver = malisx2-0.7.1-11f03ca291`).
 
 ## Known problems
 
