@@ -34,6 +34,7 @@
 //   generate_mod_lods = off  ; on: auto-generate LOD 1/2 for single-LOD high-poly .glb mod cars when car_detail is original or high
 //   draw_distance = original ; original: the game's visibility lists and far plane | unlimited: full course scenery (proxies filtered)
 //   showroom_wheels = on     ; on: cars up close in races get the car menus' rims and tires (phones and tablets: off)
+//   thermal = auto           ; auto (on phones and tablets) | on | off: the thermal governor (ThermalSettings below), taken at the start
 
 #include "platform/aspect.h"
 #include "render/car_reflections.h"
@@ -124,6 +125,16 @@ std::string describe(const Video& v);
 // display fill a screen squarer than 4:3); else (the menus' pages) never narrower than 4:3, with bars above and below.
 int picture_width(gt3r::platform::Aspect a, int pw, int ph, bool view);
 constexpr int kNarrowestView = 360; // 1:1
+
+// The thermal governor ([video] thermal = auto | on | off; the engine's render/thermal_governor.h): the frame rate and the
+// dynamic resolution's top lowered ahead of the system's own throttling as the device warms up, raised as it cools.
+// Taken at the start; not in Video (no page shows it). The tuning words are for measurements (docs/PLAYING.md).
+struct ThermalSettings {
+    bool on = false;          // thermal: auto is on on phones and tablets
+    bool display = true;      // thermal_display = on | off: the display's refresh asked to follow the frame rate
+    std::optional<float> warm, hot, cool; // thermal_warm, thermal_hot, thermal_cool: the forecast headroom's thresholds
+    static ThermalSettings load(const gt3r::IniDocument& config, bool mobile);
+};
 
 // The frames a second to draw on a display of `hz` with the limit: every second, third ... refresh, as near 60 as that comes from
 // above (144 Hz: 72, 120: 60, 90: 90). 0: every refresh.

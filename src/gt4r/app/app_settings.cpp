@@ -153,7 +153,7 @@ void App::set_video(const settings::Video& v) {
     save_config();
     if (v.fullscreen != was.fullscreen && !scripted_ && !gt3r::platform::is_mobile() && fullscreen() != v.fullscreen) SDL_SetWindowFullscreen(window_, v.fullscreen);
     if (v.vsync != was.vsync && !run_.windowless) SDL_SetRenderVSync(renderer_, v.vsync ? 1 : 0);
-    if (v.limit_60fps != was.limit_60fps) apply_frame_limit();
+    if (v.limit_60fps != was.limit_60fps) thermal_relabel(), apply_frame_limit();
     if (gpu_ && v.msaa != was.msaa) {
         gt4_pipelines_.stop(); // (the sample count is part of every pipeline)
         gpu_->set_msaa(v.msaa);
@@ -161,7 +161,7 @@ void App::set_video(const settings::Video& v) {
     }
     if (gpu_ && v.anisotropy != was.anisotropy) gpu_->set_anisotropy(v.anisotropy);
     if (gpu_ && v.texture_compression != was.texture_compression) gpu_->set_texture_compression(v.texture_compression);
-    if (v.render_scale != was.render_scale || v.dynamic_resolution != was.dynamic_resolution) reset_dynamic_scale();
+    if (v.render_scale != was.render_scale || v.dynamic_resolution != was.dynamic_resolution) reset_dynamic_scale(), thermal_relabel();
     if (v.texture_packs != was.texture_packs) use_texture_packs();
     log_display();
 }
@@ -192,11 +192,25 @@ void App::apply_frame_limit() {
 #endif
     if (unpaced_) return; // (a video export's frames: set_unpaced puts the limit back after)
     detail_.reset(float(refresh_rate()));
-    const double rate = settings::limited_rate(refresh_rate(), video_.limit_60fps);
+    const double rate = frame_rate_limit();
     if (rate == frame_limit_) return;
     frame_limit_ = rate;
     if (rate > 0) SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, std::to_string(rate).c_str());
     else SDL_ResetHint(SDL_HINT_MAIN_CALLBACK_RATE);
+}
+
+// The limit's rate, or the thermal governor's step's when lower (render/thermal_governor.h): set as SDL's main loop rate
+// whenever it is under the display's fastest refresh, even after the display was asked for that rate (Android tells SDL of
+// a new refresh only with a new surface; and the system may not give it), so the frames keep their rate either way.
+double App::frame_rate_limit() const {
+    double rate = settings::limited_rate(refresh_rate(), video_.limit_60fps);
+    if (thermal_on_) {
+        const double fps = thermal_.current().fps;
+        double fastest = refresh_rate();
+        for (const gt3r::render::ThermalStep& s : thermal_.ladder()) fastest = std::max(fastest, double(s.display_hz));
+        if (fps > 0 && fps < fastest - 1 && (rate <= 0 || fps < rate - 0.5)) rate = fps;
+    }
+    return rate;
 }
 
 void App::set_unpaced(bool on) {

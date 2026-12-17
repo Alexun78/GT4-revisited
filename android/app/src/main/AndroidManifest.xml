@@ -29,6 +29,9 @@
         android:isGame="true"
         android:appCategory="game">
 
+        <!-- Android's game modes: the game handles them itself (res/xml/game_mode_config.xml) -->
+        <meta-data android:name="android.game_mode_config" android:resource="@xml/game_mode_config" />
+
         <!-- The engine's activity code (engine/gt3r/android), under the game's own name -->
         <activity
             android:name="org.gt4revisited.gt4r.GT4Activity"
