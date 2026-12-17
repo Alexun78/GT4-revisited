@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's game modes (Android 13+ reads this; the app's manifest points to it): the game handles the performance and
+     battery modes itself (the engine's thermal governor reads the mode: battery holds it to 60 frames a second), so the
+     system applies none of its interventions: no downscaled surface and no frame rate override, which would fight the
+     game's own frame limit and dynamic resolution. -->
+<game-mode-config xmlns:android="http://schemas.android.com/apk/res/android"
+    android:supportsPerformanceGameMode="true"
+    android:supportsBatteryGameMode="true"
+    android:allowGameDownscaling="false"
+    android:allowGameFpsOverride="false" />

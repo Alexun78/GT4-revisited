@@ -175,6 +175,23 @@ int picture_width(gt3r::platform::Aspect a, int pw, int ph, bool view) {
     return std::clamp(w, view ? kNarrowestView : gt3r::platform::kClassicWidth, gt3r::platform::kMaxFillWidth) & ~1;
 }
 
+ThermalSettings ThermalSettings::load(const gt3r::IniDocument& c, bool mobile) {
+    ThermalSettings t;
+    const std::string w = gt3r::to_lower(gt3r::trim(c.get(kSection, "thermal").value_or("auto")));
+    t.on = w == "on" || (w != "off" && mobile);
+    t.display = flag(c, "thermal_display", true);
+    const auto share = [&](const char* key) -> std::optional<float> {
+        const std::optional<std::string> v = c.get(kSection, key);
+        if (!v) return std::nullopt;
+        char* end = nullptr;
+        const float f = std::strtof(v->c_str(), &end);
+        if (end == v->c_str() || !(f > 0.1f && f < 2.0f)) return std::nullopt;
+        return f;
+    };
+    t.warm = share("thermal_warm"), t.hot = share("thermal_hot"), t.cool = share("thermal_cool");
+    return t;
+}
+
 double limited_rate(double hz, bool limit) {
     if (!limit || !(hz > 0)) return 0;
     const int every = std::max(1, int(std::floor(hz / 60.0 + 0.25)));

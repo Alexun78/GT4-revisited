@@ -24,9 +24,11 @@
 #include "platform/file_window.h"
 #include "platform/display_insets.h"
 #include "platform/recent_discs.h"
+#include "platform/thermal.h"
 #include "render/dynamic_scale.h"
 #include "render/gamma_pass.h"
 #include "render/gpu_context.h"
+#include "render/thermal_governor.h"
 #include "scene/model.h"
 #include "vfs/vfs.h"
 
@@ -330,6 +332,14 @@ private:
     void layout_ui(bool game, bool view = false);
     void load_settings();
     void apply_frame_limit();
+    double frame_rate_limit() const; // the main loop's rate for the frame limit and the thermal governor (0: vsync's)
+    // The thermal governor ([video] thermal; app_thermal.cpp, the engine's render/thermal_governor.h).
+    void thermal_start();                          // at the start, after the 3D resolution
+    void thermal_relabel();                        // its steps again: the frame limit or the dynamic resolution changed
+    void thermal_frame(double wall_ms, bool judged); // every frame, after the dynamic resolution
+    void thermal_apply();                          // the step now: the frame limit, the display's refresh, the 3D resolution's top
+    void thermal_end_race(double now_s);           // a race's statistics in the log
+    void thermal_vote_surface();                   // the step's rate voted on the window's surface (Android)
     // A finger going down (SDL's own event or the mouse it makes of it) that the top screen takes over the on-screen controls
     // (Screen::takes_touch).
     bool screen_takes_touch(const SDL_Event& local) const;
@@ -374,6 +384,16 @@ private:
     gt3r::render::DynamicScale dynamic_;
     bool dynamic_on_ = false;
     gt3r::render::DetailBudget detail_;
+    gt3r::platform::ThermalMonitor thermal_monitor_;
+    gt3r::render::ThermalGovernor thermal_;
+    settings::ThermalSettings thermal_settings_;
+    bool thermal_on_ = false, thermal_race_ = false;
+    int thermal_game_mode_ = -1;
+    double thermal_poll_s_ = 0, thermal_trace_s_ = 0;
+    float thermal_hz_asked_ = -1; // (the display refresh last asked for)
+    void* thermal_surface_ = nullptr; // (the surface last voted on, its vote, whether it was taken)
+    float thermal_surface_hz_ = -1;
+    bool thermal_surface_ok_ = false;
     std::unique_ptr<gt3r::render::GammaPass> gamma_pass_;
     bool gamma_frame_ = false;
     int fps_frames_ = 0;

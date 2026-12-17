@@ -239,6 +239,13 @@ texture_compression = off ; on: large textures without transparency (mod cars, t
                          ;   (tried on the GPU first: one that draws them wrong keeps them uncompressed)
 render_scale = auto      ; auto | 0.5 .. 4.0
 dynamic_resolution = off ; on | off
+thermal = auto           ; auto (phones and tablets: on) | on | off: as the device warms up, the frame rate (120, 90, 60 as the
+                         ;   display offers) and then the 3D resolution lowered ahead of the system's own throttling, raised
+                         ;   again as it cools (taken at the start; each change in the log as "Thermal: ...")
+thermal_display = on     ; on: the display's refresh follows the frame rate (60 Hz for 60 frames a second) | off
+thermal_warm = 0.80      ; for measurements: the forecast thermal headroom where it steps down (Android: 1.0 throttles hard),
+thermal_hot = 0.95       ;   two steps at once, and under which it steps back up after a minute
+thermal_cool = 0.65
 smoke_picture = auto     ; auto (phones and tablets: smaller) | full | smaller (Tire smoke quality: Full, Reduced)
 car_reflection_method = auto ; auto (phones and tablets: triangle) | pixel | triangle
 menu_models = screen     ; screen (at the 3D resolution) | console (640x448)

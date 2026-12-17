@@ -1,0 +1,289 @@
+// The thermal governor (the engine's render/thermal_governor.h): its ladder of steps, and its moves on simulated thermal
+// readings and frame times; the dynamic resolution's limit (render/dynamic_scale.h); [video] thermal (settings/video.h).
+
+#include "test_framework.h"
+
+#include "base/config.h"
+#include "gt4r/settings/video.h"
+#include "render/dynamic_scale.h"
+#include "render/thermal_governor.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+using gt3r::render::DynamicScale;
+using gt3r::render::ThermalGovernor;
+using gt3r::render::ThermalStep;
+using gt3r::render::thermal_ladder;
+using gt3r::render::thermal_scales;
+
+namespace {
+
+bool close_to(float a, float b) { return std::abs(a - b) < 0.01f; }
+
+// The ladder of a OnePlus 10T (60, 90 and 120 Hz) with dynamic resolution at 100%.
+std::vector<ThermalStep> phone_ladder() { return thermal_ladder({60, 90, 120}, 120, false, thermal_scales(1.0f, DynamicScale::kMin, true)); }
+
+// A race's frames for `seconds` from `t`, from a game that could draw `capable` a second, held to the step's rate; the
+// thermal reading every 2 s. Returns the time after.
+double run(ThermalGovernor& g, double t, double seconds, double capable, float headroom, int status) {
+    const double end = t + seconds;
+    double next_poll = t;
+    while (t < end) {
+        const double fps = std::min(capable, double(g.current().fps));
+        t += 1.0 / fps;
+        g.frame(t, 1000.0 / fps, true);
+        if (t >= next_poll) g.thermal(t, headroom, status), next_poll = t + 2;
+    }
+    return t;
+}
+
+const float kNone = std::nanf("");
+
+} // namespace
+
+TEST(thermal_ladder_steps) {
+    const std::vector<ThermalStep> l = phone_ladder();
+    CHECK(l.size() == 6);
+    CHECK(close_to(l[0].fps, 120) && close_to(l[0].display_hz, 120) && l[0].scale == 0);
+    CHECK(close_to(l[1].fps, 90) && close_to(l[1].display_hz, 90) && l[1].scale == 0);
+    CHECK(close_to(l[2].fps, 60) && close_to(l[2].display_hz, 60) && l[2].scale == 0); // (60 on the 60 Hz mode, not every second 120 Hz refresh)
+    CHECK(close_to(l[3].scale, 0.85f) && close_to(l[4].scale, 0.72f) && close_to(l[5].scale, 0.60f));
+    CHECK(close_to(l[5].fps, 60) && close_to(l[5].display_hz, 60));
+    // Without the display's modes: every refresh and every second one.
+    const std::vector<ThermalStep> one = thermal_ladder({}, 120, false, {});
+    CHECK(one.size() == 2 && close_to(one[0].fps, 120) && close_to(one[1].fps, 60) && close_to(one[1].display_hz, 120));
+    // limit_60fps: nothing above 60 on a 120 Hz display, 72 on a 144 Hz one.
+    const std::vector<ThermalStep> limited = thermal_ladder({60, 90, 120}, 120, true, {});
+    CHECK(limited.size() == 1 && close_to(limited[0].fps, 60) && close_to(limited[0].display_hz, 60));
+    const std::vector<ThermalStep> pc = thermal_ladder({}, 144, false, {});
+    CHECK(pc.size() == 2 && close_to(pc[0].fps, 144) && close_to(pc[1].fps, 72));
+    const std::vector<ThermalStep> pc60 = thermal_ladder({}, 144, true, {});
+    CHECK(pc60.size() == 1 && close_to(pc60[0].fps, 72));
+    // A 60 Hz tablet: one rate, the resolution's limits under it.
+    const std::vector<ThermalStep> tablet = thermal_ladder({60}, 60, false, thermal_scales(0.8f, DynamicScale::kMin, true));
+    CHECK(tablet.size() == 4 && close_to(tablet[0].fps, 60) && tablet[0].scale == 0 && close_to(tablet[1].scale, 0.68f) && close_to(tablet[3].scale, 0.5f));
+    CHECK(gt3r::render::describe(l[4]) == "60 fps on 60 Hz, resolution up to 72%");
+}
+
+TEST(thermal_scales_steps) {
+    const std::vector<float> s = thermal_scales(1.0f, 0.5f, true);
+    CHECK(s.size() == 4 && s[0] == 0 && close_to(s[1], 0.85f) && close_to(s[2], 0.72f) && close_to(s[3], 0.6f));
+    const std::vector<float> low = thermal_scales(0.6f, 0.5f, true); // (51%; the rest under 50%)
+    CHECK(low.size() == 2 && close_to(low[1], 0.51f));
+    CHECK(thermal_scales(1.0f, 0.5f, false).empty());
+}
+
+TEST(thermal_governor_slow_rate_gives_way) {
+    // 74 fps under the 120 limit (the 10T cold): 60, the highest rate kept, within a few seconds.
+    ThermalGovernor g;
+    g.reset(phone_ladder());
+    double t = run(g, 0, 5, 74, 0.3f, 0);
+    CHECK(g.step() == 2);
+    ThermalGovernor::Change c;
+    CHECK(g.take_change(c) && c.from == 0 && c.to == 2 && c.why == "slow" && c.fps > 70 && c.fps < 78);
+    CHECK(!g.take_change(c));
+    // Cool for minutes: no step up into the rates it did not keep while they are blocked (2 minutes).
+    t = run(g, t, 100, 74, 0.3f, 0);
+    CHECK(g.step() == 2);
+    // After the block a try (90); 74 fps again: back, and blocked twice as long.
+    t = run(g, t, 40, 74, 0.3f, 0);
+    CHECK(g.step() == 2);
+    CHECK(g.take_change(c) && c.from == 1 && c.to == 2 && c.why == "slow");
+    t = run(g, t, 200, 74, 0.3f, 0);
+    CHECK(g.step() == 2 && !g.take_change(c)); // (blocked 240 s)
+    // 88 fps under 90 (over 92% of it): kept.
+    ThermalGovernor h;
+    h.reset(phone_ladder(), 1);
+    run(h, 0, 10, 88, 0.3f, 0);
+    CHECK(h.step() == 1);
+}
+
+TEST(thermal_governor_loads_not_judged) {
+    ThermalGovernor g;
+    g.reset(phone_ladder());
+    // Slow frames that are not a race's (menus, loads): the rate stays.
+    double t = 0;
+    for (int i = 0; i < 300; ++i) t += 0.02, g.frame(t, 20, false);
+    CHECK(g.step() == 0);
+    // A race's frames broken by loads (over 250 ms) never fill a window.
+    for (int k = 0; k < 10; ++k) {
+        for (int i = 0; i < 100; ++i) t += 0.02, g.frame(t, 20, true);
+        t += 0.5, g.frame(t, 500, true);
+    }
+    CHECK(g.step() == 0);
+}
+
+TEST(thermal_governor_warm_steps_down_with_holds) {
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 2); // 60 fps, full resolution
+    g.thermal(0, 0.84f, 1);
+    CHECK(g.step() == 3 && g.heat() == ThermalGovernor::Heat::Warm);
+    // Still warm 10 s later: the step is given time to work.
+    g.thermal(10, 0.85f, 1);
+    CHECK(g.step() == 3);
+    // 20 s after the step, the forecast not falling: one more.
+    g.thermal(21, 0.85f, 1);
+    CHECK(g.step() == 4);
+    // Falling since that step: held, even past 20 s.
+    g.thermal(45, 0.81f, 1);
+    CHECK(g.step() == 4);
+    // Mild (between cool and warm): held.
+    g.thermal(80, 0.70f, 1);
+    CHECK(g.step() == 4 && g.heat() == ThermalGovernor::Heat::Mild);
+    // The thermal status alone (no forecast): moderate is warm.
+    ThermalGovernor s;
+    s.reset(phone_ladder(), 2);
+    s.thermal(0, kNone, 2);
+    CHECK(s.step() == 3);
+}
+
+TEST(thermal_governor_hot_steps_down_two) {
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 0);
+    g.thermal(0, 0.5f, 3); // severe
+    CHECK(g.step() == 2 && g.heat() == ThermalGovernor::Heat::Hot);
+    g.thermal(2, 0.97f, 1); // (within 4 s of the last)
+    CHECK(g.step() == 2);
+    g.thermal(4, 0.97f, 1);
+    CHECK(g.step() == 4);
+    g.thermal(8, 0.97f, 3);
+    CHECK(g.step() == 5);
+    g.thermal(12, 0.99f, 4); // (the bottom: stays)
+    CHECK(g.step() == 5);
+}
+
+TEST(thermal_governor_cool_steps_up_with_hysteresis) {
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 4);
+    // Cool for a minute: one step up; not two.
+    for (double t = 0; t <= 58; t += 2) g.thermal(t, 0.5f, 0);
+    CHECK(g.step() == 4);
+    g.thermal(60, 0.5f, 0);
+    CHECK(g.step() == 3);
+    ThermalGovernor::Change c;
+    CHECK(g.take_change(c) && c.why == "cool" && c.from == 4 && c.to == 3);
+    // Warm within 90 s of the step up: down again, and the next step up waits twice as long.
+    g.thermal(100, 0.82f, 1);
+    CHECK(g.step() == 4);
+    for (double t = 102; t <= 220; t += 2) g.thermal(t, 0.5f, 0);
+    CHECK(g.step() == 4); // (120 s from 102 and from the step down)
+    g.thermal(222, 0.5f, 0);
+    g.thermal(224, 0.5f, 0);
+    CHECK(g.step() == 3);
+    // Neither cool nor warm (0.65 to 0.80): no step up.
+    ThermalGovernor m;
+    m.reset(phone_ladder(), 4);
+    for (double t = 0; t <= 300; t += 2) m.thermal(t, 0.70f, 0);
+    CHECK(m.step() == 4);
+    // Cool by the forecast but light throttling already: still cool; moderate: warm.
+    ThermalGovernor l;
+    l.reset(phone_ladder(), 4);
+    for (double t = 0; t <= 62; t += 2) l.thermal(t, 0.5f, 1);
+    CHECK(l.step() == 3);
+}
+
+TEST(thermal_governor_without_readings_tries_up) {
+    // A computer (no thermal readings): the frame rate alone moves it, with a try up now and then.
+    ThermalGovernor g;
+    g.reset(thermal_ladder({}, 144, false, {}), 1);
+    double t = run(g, 0, 62, 100, kNone, -1); // (72 at the 72 step)
+    CHECK(g.heat() == ThermalGovernor::Heat::Unknown);
+    CHECK(g.step() == 0);
+    ThermalGovernor::Change c;
+    CHECK(g.take_change(c) && c.why == "try");
+    run(g, t, 4, 100, kNone, -1); // (100 fps under 144: back to 72)
+    CHECK(g.step() == 1);
+}
+
+TEST(thermal_governor_relabel_keeps_the_step) {
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 4); // 60 fps at 72%
+    // limit_60fps turned on: the same step on the shorter ladder.
+    g.relabel(thermal_ladder({60, 90, 120}, 120, true, thermal_scales(1.0f, DynamicScale::kMin, true)));
+    CHECK(g.ladder().size() == 4 && g.step() == 2 && close_to(g.current().scale, 0.72f));
+    // The dynamic resolution turned off: the 60 fps step.
+    g.relabel(thermal_ladder({60, 90, 120}, 120, false, {}));
+    CHECK(g.ladder().size() == 3 && g.step() == 2);
+}
+
+TEST(thermal_governor_statistics) {
+    ThermalGovernor g;
+    g.reset(phone_ladder());
+    g.begin_stats(0);
+    double t = run(g, 0, 10, 74, 0.6f, 0);
+    t = run(g, t, 20, 60, 0.9f, 2);
+    const std::string s = g.stats(t);
+    CHECK(g.stats_frames() > 1500);
+    CHECK(s.find("fps on average") != std::string::npos);
+    CHECK(s.find("120 fps on 120 Hz: ") != std::string::npos);
+    CHECK(s.find("60 fps on 60 Hz: ") != std::string::npos);
+    CHECK(s.find("headroom 0.60 to 0.90") != std::string::npos);
+    CHECK(s.find("status up to 2") != std::string::npos);
+}
+
+TEST(dynamic_scale_thermal_limit) {
+    DynamicScale d;
+    d.reset(1.0f, 60);
+    CHECK(close_to(d.scale(), 1.0f));
+    d.set_limit(0.7f);
+    CHECK(close_to(d.scale(), 0.7f));
+    // Fast frames for a while: never above the limit.
+    for (int i = 0; i < 60 * 30; ++i) d.frame(10, 5);
+    CHECK(d.scale() <= 0.7f + 1e-4f);
+    // The limit lifted: back up by steps.
+    d.set_limit(0);
+    for (int i = 0; i < 60 * 60; ++i) d.frame(10, 5);
+    CHECK(close_to(d.scale(), 1.0f));
+    // A limit under the least: the least.
+    d.set_limit(0.2f);
+    CHECK(close_to(d.scale(), DynamicScale::kMin));
+    // reset() lifts it.
+    d.reset(1.0f, 60);
+    CHECK(d.limit() == 0 && close_to(d.scale(), 1.0f));
+}
+
+TEST(thermal_settings_words) {
+    using gt4r::settings::ThermalSettings;
+    CHECK(ThermalSettings::load(gt3r::IniDocument::parse(""), true).on);
+    CHECK(!ThermalSettings::load(gt3r::IniDocument::parse(""), false).on);
+    CHECK(!ThermalSettings::load(gt3r::IniDocument::parse("[video]\nthermal = off\n"), true).on);
+    CHECK(ThermalSettings::load(gt3r::IniDocument::parse("[video]\nthermal = On\n"), false).on);
+    CHECK(ThermalSettings::load(gt3r::IniDocument::parse("[video]\nthermal = auto\n"), true).on);
+    const ThermalSettings t = ThermalSettings::load(gt3r::IniDocument::parse("[video]\nthermal_display = off\nthermal_warm = 0.75\nthermal_cool = x\n"), true);
+    CHECK(!t.display && t.warm && close_to(*t.warm, 0.75f) && !t.cool && !t.hot);
+}
+
+TEST(thermal_governor_lowest_rate_not_kept_lowers_the_resolution) {
+    // 55 fps under the 60 limit (the 10T warm, the dynamic resolution holding frames 10% over its target): after two
+    // windows a resolution step down, that step blocked for 2 minutes; 58 fps (over 95%) is kept.
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 3); // 60 fps at 85%
+    double t = run(g, 0, 4, 55, 0.7f, 1);
+    CHECK(g.step() == 3);
+    t = run(g, t, 4, 55, 0.7f, 1);
+    CHECK(g.step() == 4);
+    ThermalGovernor::Change c;
+    CHECK(g.take_change(c) && c.why == "slow" && c.from == 3 && c.to == 4);
+    t = run(g, t, 30, 58, 0.7f, 1);
+    CHECK(g.step() == 4);
+    // Cool and fast again: back up only after the block.
+    t = run(g, t, 70, 60, 0.4f, 0);
+    CHECK(g.step() == 4);
+    t = run(g, t, 60, 60, 0.4f, 0);
+    CHECK(g.step() == 3);
+    // The bottom: stays.
+    ThermalGovernor b;
+    b.reset(phone_ladder(), 5);
+    run(b, 0, 30, 50, 0.7f, 1);
+    CHECK(b.step() == 5);
+}
+
+TEST(thermal_governor_nearest_step) {
+    const std::vector<ThermalStep> l = phone_ladder();
+    CHECK(ThermalGovernor::nearest(l, {60, 0, 0.72f}) == 4);
+    CHECK(ThermalGovernor::nearest(l, {60, 0, 0}) == 2);
+    CHECK(ThermalGovernor::nearest(l, {90, 0, 0}) == 1);
+    CHECK(ThermalGovernor::nearest(l, {60, 0, 0.5f}) == 5);
+}

@@ -20,6 +20,7 @@ struct HintCalls {
     int (*set_target)(void* session, int64_t target_ns) = nullptr;
     int (*report)(void* session, int64_t actual_ns) = nullptr;
     void (*close)(void* session) = nullptr;
+    int64_t (*preferred_rate)(void* manager) = nullptr; // (diagnosis only)
 };
 
 const HintCalls* hint_calls() {
@@ -32,6 +33,7 @@ const HintCalls* hint_calls() {
         c.set_target = reinterpret_cast<decltype(c.set_target)>(dlsym(lib, "APerformanceHint_updateTargetWorkDuration"));
         c.report = reinterpret_cast<decltype(c.report)>(dlsym(lib, "APerformanceHint_reportActualWorkDuration"));
         c.close = reinterpret_cast<decltype(c.close)>(dlsym(lib, "APerformanceHint_closeSession"));
+        c.preferred_rate = reinterpret_cast<decltype(c.preferred_rate)>(dlsym(lib, "APerformanceHint_getPreferredUpdateRateNanos"));
         return c;
     }();
     return calls.manager && calls.create && calls.set_target && calls.report && calls.close ? &calls : nullptr;
@@ -62,7 +64,13 @@ void PerformanceHint::frame(int64_t target_ns) {
         session_ = manager ? calls->create(manager, &thread, 1, target_ns) : nullptr;
         if (!session_) {
             unavailable_ = true;
-            LOG_INFO("Performance hint: not offered by this system");
+            // Why: no libandroid calls (before Android 13), no manager, or a power HAL without hint sessions (Android
+            // then gives a preferred update rate of -1 and no session; ADPF is the vendor's to offer, many phones
+            // outside Google's and Samsung's do not).
+            const int64_t rate = manager && calls->preferred_rate ? calls->preferred_rate(manager) : 0;
+            LOG_INFO("Performance hint: not offered by this system (%s; preferred update rate %lld ns)",
+                     !calls ? "no hint calls, Android 13 and later" : !manager ? "no hint manager" : rate < 0 ? "the power HAL has no hint sessions" : "no session given",
+                     (long long)rate);
             return;
         }
         target_ns_ = target_ns;
