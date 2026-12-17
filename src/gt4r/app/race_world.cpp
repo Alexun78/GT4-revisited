@@ -12,6 +12,8 @@
 #include "gt4r/sim/program_tables_prologue.h"
 
 #include "base/log.h"
+#include <SDL3/SDL_stdinc.h>
+#include <cstdlib>
 #include "gt4r/audio/race_sound.h"
 #include "gt4r/audio/app_sound.h"
 #include "gt4r/audio/race_tables.h"
@@ -2057,6 +2059,16 @@ void RaceWorld::render(Ui& ui, const SDL_FRect& rect, std::span<const race::CarS
         LOG_INFO("Drive: the car at (%.1f, %.1f, %.1f) heading (%.2f, %.2f), eye (%.1f, %.1f, %.1f); %d meshes drawn, %zu triangles, 3D view %dx%d", me.position.x,
                  me.position.y, me.position.z, me.forward.x, me.forward.z, pose.eye.x, pose.eye.y, pose.eye.z, v.view->stats().meshes_drawn,
                  v.view->stats().triangles, v.view->pixel_width(), v.view->pixel_height());
+    }
+    // GT4R_DRAW_STATS=<n>: the main view's draw counts every n frames (comparing the geometry's cost between builds).
+    static const int stats_every = [] {
+        const char* e = SDL_getenv("GT4R_DRAW_STATS");
+        return e ? std::max(std::atoi(e), 0) : 0;
+    }();
+    if (stats_every > 0 && v.frame > 0 && v.frame % stats_every == 0) {
+        const render::DrawStats& st = v.view->stats();
+        LOG_INFO("Draw stats at frame %d: %d meshes drawn, %d culled, %d draw calls, %zu triangles", v.frame, st.meshes_drawn,
+                 st.meshes_culled, st.draw_calls, st.triangles);
     }
     ++v.frame;
 }
