@@ -30,8 +30,9 @@ namespace gt4r::race {
 //   tire_spray = original | volumetric (default original)
 //   motion_blur = off | light | full (default light): the shutter blur's length; temporal_aa = on | off (default on);
 //       both with lighting_shading = full
-//   upscaler = temporal | dlss | dlaa (default temporal): NVIDIA DLSS in the place of the temporal anti-aliasing and
-//       upscaling (render/dlss.h's Setting), at upscaling's size, with lighting_shading = full
+//   upscaler = temporal | dlss | dlaa | fsr (default temporal): NVIDIA DLSS (render/dlss.h's Setting) or AMD FSR 3.1
+//       (render/fsr.h's) in the place of the temporal anti-aliasing and upscaling, at upscaling's size, with
+//       lighting_shading = full
 struct ReplayEffectSettings {
     bool haze = false, vignette = true, trail = true;
     enum class MotionBlur { Off, Trail, Shutter } motion_blur = MotionBlur::Shutter;
@@ -42,6 +43,7 @@ struct ReplayEffectSettings {
     float blur_amount = 0.4f; // CinemaOptions::motion_blur_amount
     bool temporal_aa = true;
     gt3r::render::dlss::Setting dlss;
+    gt3r::render::fsr::Setting fsr;
     float upscale = 1.0f; // CinemaOptions::upscale ([video] upscaling = off | quality | balanced | performance)
     bool operator==(const ReplayEffectSettings&) const = default;
     static ReplayEffectSettings load(const gt3r::IniDocument& config);

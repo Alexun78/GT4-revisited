@@ -191,6 +191,12 @@ if(GT3R_DLSS_FILES)
   add_custom_command(TARGET gt4r POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GT3R_DLSS_FILES} $<TARGET_FILE_DIR:gt4r>)
 endif()
+# AMD FSR builds (GT3R_FSR, the engine's cmake/Dependencies.cmake): AMD's amd_fidelityfx_vk.dll and its license (MIT)
+# beside gt4r.exe.
+if(GT3R_FSR_FILES)
+  add_custom_command(TARGET gt4r POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GT3R_FSR_FILES} $<TARGET_FILE_DIR:gt4r>)
+endif()
 
 if(GT4R_BUILD_TOOLS AND NOT IOS) # (no command-line tools or tests on a phone)
   file(GLOB GT4TOOL_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tools/gt4tool/*.cpp)
