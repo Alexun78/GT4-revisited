@@ -339,7 +339,8 @@ private:
     void thermal_frame(double wall_ms, bool judged); // every frame, after the dynamic resolution
     void thermal_apply();                          // the step now: the frame limit, the display's refresh, the 3D resolution's top
     void thermal_end_race(double now_s);           // a race's statistics in the log
-    void thermal_vote_surface();                   // the step's rate voted on the window's surface (Android)
+    void thermal_vote_surface();
+    float thermal_top_scale() const;               // the 3D resolution the steps start from                   // the step's rate voted on the window's surface (Android)
     // A finger going down (SDL's own event or the mouse it makes of it) that the top screen takes over the on-screen controls
     // (Screen::takes_touch).
     bool screen_takes_touch(const SDL_Event& local) const;

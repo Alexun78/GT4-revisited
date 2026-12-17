@@ -48,15 +48,15 @@ TEST(thermal_ladder_steps) {
     CHECK(l.size() == 6);
     CHECK(close_to(l[0].fps, 120) && close_to(l[0].display_hz, 120) && l[0].scale == 0);
     CHECK(close_to(l[1].fps, 90) && close_to(l[1].display_hz, 90) && l[1].scale == 0);
-    CHECK(close_to(l[2].fps, 60) && close_to(l[2].display_hz, 60) && l[2].scale == 0); // (60 on the 60 Hz mode, not every second 120 Hz refresh)
+    CHECK(close_to(l[2].fps, 60) && close_to(l[2].display_hz, 120) && l[2].scale == 0); // (every second 120 Hz refresh: a late frame waits 8 ms more, not 17)
     CHECK(close_to(l[3].scale, 0.85f) && close_to(l[4].scale, 0.72f) && close_to(l[5].scale, 0.60f));
-    CHECK(close_to(l[5].fps, 60) && close_to(l[5].display_hz, 60));
+    CHECK(close_to(l[5].fps, 60) && close_to(l[5].display_hz, 120));
     // Without the display's modes: every refresh and every second one.
     const std::vector<ThermalStep> one = thermal_ladder({}, 120, false, {});
     CHECK(one.size() == 2 && close_to(one[0].fps, 120) && close_to(one[1].fps, 60) && close_to(one[1].display_hz, 120));
     // limit_60fps: nothing above 60 on a 120 Hz display, 72 on a 144 Hz one.
     const std::vector<ThermalStep> limited = thermal_ladder({60, 90, 120}, 120, true, {});
-    CHECK(limited.size() == 1 && close_to(limited[0].fps, 60) && close_to(limited[0].display_hz, 60));
+    CHECK(limited.size() == 1 && close_to(limited[0].fps, 60) && close_to(limited[0].display_hz, 120));
     const std::vector<ThermalStep> pc = thermal_ladder({}, 144, false, {});
     CHECK(pc.size() == 2 && close_to(pc[0].fps, 144) && close_to(pc[1].fps, 72));
     const std::vector<ThermalStep> pc60 = thermal_ladder({}, 144, true, {});
@@ -64,7 +64,7 @@ TEST(thermal_ladder_steps) {
     // A 60 Hz tablet: one rate, the resolution's limits under it.
     const std::vector<ThermalStep> tablet = thermal_ladder({60}, 60, false, thermal_scales(0.8f, DynamicScale::kMin, true));
     CHECK(tablet.size() == 4 && close_to(tablet[0].fps, 60) && tablet[0].scale == 0 && close_to(tablet[1].scale, 0.68f) && close_to(tablet[3].scale, 0.5f));
-    CHECK(gt3r::render::describe(l[4]) == "60 fps on 60 Hz, resolution up to 72%");
+    CHECK(gt3r::render::describe(l[4]) == "60 fps on 120 Hz, resolution up to 72%");
 }
 
 TEST(thermal_scales_steps) {
@@ -218,7 +218,7 @@ TEST(thermal_governor_statistics) {
     CHECK(g.stats_frames() > 1500);
     CHECK(s.find("fps on average") != std::string::npos);
     CHECK(s.find("120 fps on 120 Hz: ") != std::string::npos);
-    CHECK(s.find("60 fps on 60 Hz: ") != std::string::npos);
+    CHECK(s.find("60 fps on 120 Hz: ") != std::string::npos);
     CHECK(s.find("headroom 0.60 to 0.90") != std::string::npos);
     CHECK(s.find("status up to 2") != std::string::npos);
 }
@@ -286,4 +286,28 @@ TEST(thermal_governor_nearest_step) {
     CHECK(ThermalGovernor::nearest(l, {60, 0, 0}) == 2);
     CHECK(ThermalGovernor::nearest(l, {90, 0, 0}) == 1);
     CHECK(ThermalGovernor::nearest(l, {60, 0, 0.5f}) == 5);
+}
+
+TEST(thermal_governor_sudden_fall_is_the_vendors_heat) {
+    // A OnePlus Pad 4 (144, 120, 90, 60 Hz): 90 fps held for minutes, then 38 (its own throttling, Android's readings
+    // calm): the lowest rate with a resolution step at once, and no step up for 3 minutes however cool the readings.
+    const std::vector<ThermalStep> l = thermal_ladder({144, 120, 90, 60, 50, 48, 30}, 120, false, thermal_scales(1.0f, DynamicScale::kMin, true));
+    CHECK(l.size() == 8 && close_to(l[2].fps, 90) && close_to(l[3].fps, 72) && close_to(l[3].display_hz, 144) && close_to(l[4].fps, 60) && close_to(l[4].display_hz, 120));
+    ThermalGovernor g;
+    g.reset(l, 2);
+    double t = run(g, 0, 100, 95, 0.7f, 0);
+    CHECK(g.step() == 2);
+    t = run(g, t, 4, 38, 0.7f, 0);
+    CHECK(g.step() == 5);
+    ThermalGovernor::Change c;
+    CHECK(g.take_change(c) && c.why == "sudden" && c.from == 2 && c.to == 5);
+    t = run(g, t, 170, 60, 0.3f, 0);
+    CHECK(g.step() == 5);
+    t = run(g, t, 20, 60, 0.3f, 0);
+    CHECK(g.step() == 4);
+    // A slow start (no window kept yet) is not sudden.
+    ThermalGovernor s;
+    s.reset(l, 0);
+    run(s, 0, 4, 60, 0.3f, 0);
+    CHECK(s.take_change(c) && c.why == "slow" && s.step() == 4);
 }
