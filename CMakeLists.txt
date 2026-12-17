@@ -59,6 +59,9 @@ list(FILTER GT3R_ENGINE_SOURCES EXCLUDE REGEX "/src/app/")
 add_library(gt3r_engine STATIC ${GT3R_ENGINE_SOURCES})
 target_include_directories(gt3r_engine PUBLIC ${GT3R_DIR}/src)
 target_link_libraries(gt3r_engine PUBLIC SDL3::SDL3 ZLIB::ZLIB chdr-static)
+if(TARGET gt3r_arm_asr) # Arm ASR builds (GT3R_ASR, the engine's cmake/Dependencies.cmake): Arm's library, built in
+  target_link_libraries(gt3r_engine PUBLIC gt3r_arm_asr)
+endif()
 if(APPLE)
   target_link_libraries(gt3r_engine PUBLIC objc)
 endif()
@@ -190,6 +193,12 @@ endif()
 if(GT3R_DLSS_FILES)
   add_custom_command(TARGET gt4r POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GT3R_DLSS_FILES} $<TARGET_FILE_DIR:gt4r>)
+endif()
+# AMD FSR builds (GT3R_FSR, the engine's cmake/Dependencies.cmake): AMD's amd_fidelityfx_vk.dll and its license (MIT)
+# beside gt4r.exe.
+if(GT3R_FSR_FILES)
+  add_custom_command(TARGET gt4r POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GT3R_FSR_FILES} $<TARGET_FILE_DIR:gt4r>)
 endif()
 
 if(GT4R_BUILD_TOOLS AND NOT IOS) # (no command-line tools or tests on a phone)
