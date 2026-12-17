@@ -36,8 +36,8 @@ std::string one_decimal(float v) {
 } // namespace
 
 // Two 2048 x 2048 pictures of noise (16 MB each, past the GPU's caches; noise, as a tile GPU's frame-buffer compression
-// would shrink a plain one) copied one onto the other: a few to start, then rounds of 12 for a quarter of a second (at
-// most 60 rounds, at least 3; an idle GPU clocks up meanwhile), the fastest round taken.
+// would shrink a plain one) copied one onto the other: a few to start, then rounds of 12 (more on a fast GPU, a round of
+// about 20 ms) for a quarter of a second (at least 3 rounds; an idle GPU clocks up meanwhile), the fastest round taken.
 // Each copy reads and writes 32 MB: the bandwidth the passes at the picture's size live on, measured in 0.2 to 0.5
 // second.
 float App::measure_gpu_bandwidth() {
@@ -94,14 +94,19 @@ float App::measure_gpu_bandwidth() {
             SDL_UnmapGPUTransferBuffer(dev, up);
             double best = 1e9;
             const Uint64 t_start = SDL_GetTicksNS();
+            // (a fast GPU's round lengthened to about 20 ms, so that a busy processor's delays in submitting and waiting
+            // weigh little against it)
+            int copies = kCopies;
             if (run(2, true) >= 0)
-                for (int r = 0; r < kMaxRounds; ++r) {
-                    const double s = run(kCopies, false);
-                    if (s <= 0) break;
-                    best = std::min(best, s);
-                    if (r + 1 >= kMinRounds && (SDL_GetTicksNS() - t_start) / 1e9 >= kMinSeconds) break;
-                }
-            if (best < 1e8) gbps = float(double(kCopies) * 2.0 * kBytes / best / 1e9);
+                if (const double first = run(kCopies, false); first > 0)
+                    copies = std::clamp(int(kCopies * 0.020 / first), kCopies, 16 * kCopies);
+            for (int r = 0; r < kMaxRounds; ++r) {
+                const double s = run(copies, false);
+                if (s <= 0) break;
+                best = std::min(best, s);
+                if (r + 1 >= kMinRounds && (SDL_GetTicksNS() - t_start) / 1e9 >= kMinSeconds) break;
+            }
+            if (best < 1e8) gbps = float(double(copies) * 2.0 * kBytes / best / 1e9);
         }
         SDL_ReleaseGPUTransferBuffer(dev, up);
     }
