@@ -29,6 +29,7 @@ namespace gt4r::race {
 //   ray_tracing = off | shadows | standard | full (default off; requires lighting_shading = full)
 //   tire_spray = original | volumetric (default original)
 //   motion_blur = off | light | full (default light): the shutter blur's length; temporal_aa = on | off (default on);
+//       (on whatever it says with the built-in upscaling, which rebuilds the picture with it);
 //       both with lighting_shading = full
 //   upscaler = temporal | dlss | dlaa | fsr | asr (default temporal): NVIDIA DLSS (render/dlss.h's Setting), AMD FSR 3.1
 //       (render/fsr.h's) or Arm ASR (render/asr.h's, with asr_preset = quality | balanced | performance) in the place

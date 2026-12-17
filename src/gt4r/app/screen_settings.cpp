@@ -401,15 +401,20 @@ private:
             ls.enabled = cinema_ok;
             if (!note.empty()) ls.tag = note;
             const bool full_ls = gt3r::to_lower(app.config().get("video", "lighting_shading").value_or("original")) == "full";
+            // (a choice that needs another setting brings it: settings::bring_needed, no choice left without effect)
+            const auto brings = [](const char* key) {
+                return [key](gt3r::IniDocument& c, const std::string& v) { settings::bring_needed(c, key, v, gt3r::render::dlss::available()); };
+            };
+            const char* const with_full = "turns on Full lighting";
             config_row(app, "Ray tracing", "video", "ray_tracing",
-                       {{"off", "Off"}, {"shadows", "Shadows only"}, {"standard", "Standard"}, {"full", "Full"}}, "off");
+                       {{"off", "Off"}, {"shadows", "Shadows only"}, {"standard", "Standard"}, {"full", "Full"}}, "off", brings("ray_tracing"));
             PageRow& rt = rows_.rows.back();
-            rt.enabled = cinema_ok && full_ls;
+            rt.enabled = cinema_ok;
             if (!note.empty()) rt.tag = note;
-            else if (!full_ls) rt.tag = "needs Full lighting";
+            else if (!full_ls) rt.tag = with_full;
             for (int k = 0; k < 2; ++k) {
                 if (k == 0) config_row(app, "Motion blur length", "video", "motion_blur", {{"off", "Off"}, {"light", "Light"}, {"full", "Full"}}, "light");
-                else config_row(app, "Temporal anti-aliasing", "video", "temporal_aa", {{"off", "Off"}, {"on", "On"}}, "on");
+                else config_row(app, "Temporal anti-aliasing", "video", "temporal_aa", {{"off", "Off"}, {"on", "On"}}, "on", brings("temporal_aa"));
                 PageRow& r = rows_.rows.back();
                 r.enabled = cinema_ok && full_ls;
                 if (!note.empty()) r.tag = note;
@@ -435,23 +440,24 @@ private:
                 if (dlss::available() || chosen.on) upscalers.emplace_back("dlss", "NVIDIA DLSS");
                 if (fsr::available() || chosen_fsr.on) upscalers.emplace_back("fsr", "AMD FSR");
                 if (asr::available() || chosen_asr.on) upscalers.emplace_back("asr", "Arm ASR");
-                config_row(app, "Upscaler", "video", "upscaler", upscalers, "temporal");
+                config_row(app, "Upscaler", "video", "upscaler", upscalers, "temporal", brings("upscaler"));
                 PageRow& upscaler = rows_.rows.back();
-                upscaler.enabled = cinema_ok && full_ls && upscalers.size() > 1;
+                upscaler.enabled = cinema_ok && upscalers.size() > 1;
                 if (!note.empty()) upscaler.tag = note;
-                else if (!full_ls) upscaler.tag = "needs Full lighting";
                 else if (!dlss::available() && !fsr::available() && !asr::available()) upscaler.tag = dlss::unavailable_tag();
+                else if (!full_ls) upscaler.tag = with_full;
                 const bool taa_on = gt3r::to_lower(app.config().get("video", "temporal_aa").value_or("on")) != "off";
                 std::vector<std::pair<std::string, std::string>> sizes = {
                     {"off", dlss_on ? "Off (DLAA)" : fsr_on || asr_on ? "Off (native AA)" : "Off"}, {"quality", "Quality (67%)"},
                     {"balanced", "Balanced (58%)"}, {"performance", "Performance (50%)"}};
                 if (dlss_on || fsr_on || asr_on) sizes.emplace_back("ultra_performance", "Ultra Performance (33%)");
-                config_row(app, "Upscaling", "video", "upscaling", sizes, "off");
+                config_row(app, "Upscaling", "video", "upscaling", sizes, "off", brings("upscaling"));
                 PageRow& up = rows_.rows.back();
-                up.enabled = cinema_ok && full_ls && (taa_on || dlss_on || fsr_on || asr_on);
+                // (the built-in upscaling rebuilds the picture with the temporal anti-aliasing: choosing it turns that on)
+                up.enabled = cinema_ok;
                 if (!note.empty()) up.tag = note;
-                else if (!full_ls) up.tag = "needs Full lighting";
-                else if (!up.enabled) up.tag = "needs temporal anti-aliasing";
+                else if (!full_ls) up.tag = with_full;
+                else if (!taa_on && !dlss_on && !fsr_on && !asr_on) up.tag = "turns on temporal anti-aliasing";
                 if (asr_on) {
                     // Arm's shader presets: Quality is FSR 2's work, Balanced and Performance leave parts of it out.
                     config_row(app, "ASR shaders", "video", "asr_preset",
@@ -463,13 +469,13 @@ private:
                 // NVIDIA frame generation (render/frame_gen.h): a picture made between two of the game's in races, with
                 // NVIDIA DLSS; greyed, with why, without a GeForce RTX 40 or later (or Reflex's files).
                 namespace fg = gt3r::render::frame_gen;
-                config_row(app, "Frame generation", "video", "frame_generation", {{"off", "Off"}, {"on", "On (NVIDIA DLSS)"}}, "off");
+                config_row(app, "Frame generation", "video", "frame_generation", {{"off", "Off"}, {"on", "On (NVIDIA DLSS)"}}, "off", brings("frame_generation"));
                 PageRow& gen = rows_.rows.back();
-                gen.enabled = cinema_ok && full_ls && dlss_on && fg::available();
+                gen.enabled = cinema_ok && fg::available() && dlss::available();
                 if (!note.empty()) gen.tag = note;
-                else if (!full_ls) gen.tag = "needs Full lighting";
                 else if (!fg::available()) gen.tag = fg::unavailable_tag();
-                else if (!dlss_on) gen.tag = "with NVIDIA DLSS";
+                else if (!dlss_on) gen.tag = full_ls ? "turns on NVIDIA DLSS" : "turns on NVIDIA DLSS and Full lighting";
+                else if (!full_ls) gen.tag = with_full;
             }
             config_row(app, "Tire spray & dust", "video", "tire_spray",
                        {{"original", "Original"}, {"volumetric", "Volumetric"}}, "original");
@@ -733,59 +739,47 @@ private:
 
     // The race reads these from the config as it starts and as its pause closes (race/replay_effects.h). `otherwise`:
     // the value while the config has none of `options`.
-    // The rows below it set together: the original game's picture, the engine's lighting (High), and everything it draws,
-    // ray tracing included (Maximum: 4x MSAA too, as the temporal anti-aliasing makes 8x look the same). Another mix reads Custom; the 3D resolution stays the player's.
+    // Picture quality (settings/auto_quality.h): the rows below it set together, as a preset for the device. Automatic: the
+    // preset measured and chosen for this GPU (at the first start, and again when chosen here); Low and Medium the original
+    // game's lighting, High and Ultra the engine's (on Vulkan and Metal). Another mix reads Custom.
     template <class Video, class Set>
-    void picture_quality(App& app, const Video& v, Set set) {
-        struct Level {
-            const char* name;
-            const char* words[3]; // lighting_shading, ray_tracing, tire_spray
-            int msaa, anisotropy;
-            settings::CarDetail detail;
-            settings::DrawDistance distance;
-            bool wheels;
-        };
-        static constexpr const char* kKeys[3] = {"lighting_shading", "ray_tracing", "tire_spray"};
-        static constexpr const char* kPlain[3] = {"original", "off", "original"};
-        static constexpr Level kLevels[3] = {
-            {"Original", {"original", "off", "original"}, 4, 4, settings::CarDetail::Original, settings::DrawDistance::Original, false},
-            {"High", {"full", "off", "volumetric"}, 4, 16, settings::CarDetail::Full, settings::DrawDistance::Original, true},
-            {"Maximum", {"full", "full", "volumetric"}, 4, 16, settings::CarDetail::Full, settings::DrawDistance::Unlimited, true}};
+    void picture_quality(App& app, const Video&, Set) {
+        using settings::QualityTier;
         App* a = &app;
-        const int most = app.gpu() && !app.gpu()->msaa_levels().empty() ? app.gpu()->msaa_levels().back() : 8;
-        std::vector<std::string> names;
-        size_t at = 3;
-        for (size_t i = 0; i < 3; ++i) {
-            const Level& l = kLevels[i];
-            names.push_back(l.name);
-            bool same = v.msaa == std::min(l.msaa, most) && v.anisotropy == l.anisotropy && v.car_detail == l.detail &&
-                        v.draw_distance == l.distance && v.showroom_wheels == l.wheels;
-            for (int k = 0; k < 3; ++k) same = same && gt3r::to_lower(app.config().get("video", kKeys[k]).value_or(kPlain[k])) == l.words[k];
-            if (same) at = i;
-        }
-        if (at == 3) names.push_back("Custom");
-        PageRow& r = rows_.choice("Picture quality", names, at, [a, set, most](size_t i) {
-            if (i >= 3) return;
-            const Level& l = kLevels[i];
-            for (int k = 0; k < 3; ++k) a->config().set("video", kKeys[k], l.words[k]);
-            set([&](auto& n) {
-                n.msaa = std::min(l.msaa, most), n.anisotropy = l.anisotropy, n.car_detail = l.detail;
-                n.draw_distance = l.distance, n.showroom_wheels = l.wheels;
-            });
-            a->save_config();
-            a->prepare_rendering_passes();
-            a->log_display();
+        const settings::DeviceFacts d = app.device_facts(false);
+        const QualityTier automatic = app.automatic_tier();
+        std::vector<QualityTier> tiers = {QualityTier::Low, QualityTier::Medium};
+        if (d.cinema) tiers.push_back(QualityTier::High), tiers.push_back(QualityTier::Ultra);
+        std::vector<std::string> names = {std::string("Automatic (") + settings::tier_name(automatic) + ")"};
+        for (QualityTier t : tiers) names.push_back(settings::tier_name(t));
+        const std::string chosen = settings::picture_quality(app.config());
+        const auto matches = [&](QualityTier t) { return settings::config_matches(app.config(), settings::preset_words(t, d), d.mobile); };
+        size_t at = names.size();
+        if (chosen == "auto" && matches(automatic)) at = 0;
+        else
+            for (size_t i = 0; i < tiers.size(); ++i)
+                if (matches(tiers[i])) {
+                    at = i + 1;
+                    break;
+                }
+        if (at == names.size()) names.push_back("Custom");
+        const size_t presets = tiers.size() + 1;
+        PageRow& r = rows_.choice("Picture quality", names, at, [a, tiers, presets](size_t i) {
+            if (i >= presets) return;
+            a->choose_picture_quality(i == 0 ? std::nullopt : std::optional<QualityTier>(tiers[i - 1]));
         });
-        r.enabled = app.gpu() && app.gpu()->cinema_supported();
-        if (!r.enabled) r.tag = "needs Vulkan or Metal";
+        r.enabled = app.gpu() != nullptr;
     }
 
-    void config_row(App& app, const char* label, const char* section, const char* key, const std::vector<std::pair<std::string, std::string>>& options, const char* otherwise) {
+    // `then`: what a choice brings with it, written with it (a setting it needs: Upscaling turns the temporal anti-aliasing on).
+    void config_row(App& app, const char* label, const char* section, const char* key, const std::vector<std::pair<std::string, std::string>>& options, const char* otherwise,
+                    std::function<void(gt3r::IniDocument&, const std::string&)> then = nullptr) {
         App* a = &app;
         std::string now = gt3r::to_lower(app.config().get(section, key).value_or(otherwise));
         if (std::none_of(options.begin(), options.end(), [&](const auto& o) { return o.first == now; })) now = otherwise;
-        rows_.pick(label, options, now, [a, section, key](const std::string& v) {
+        rows_.pick(label, options, now, [a, section, key, then](const std::string& v) {
             a->config().set(section, key, v);
+            if (then) then(a->config(), v);
             a->save_config();
             a->prepare_rendering_passes();
             a->log_display(); // (the replays' passes are among its settings)

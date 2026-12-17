@@ -110,8 +110,9 @@ ReplayEffectSettings ReplayEffectSettings::load(const gt3r::IniDocument& config)
                                  : RayTracing::Off;
     s.tire_spray = word("tire_spray", "original") == "volumetric" ? TireSpray::Volumetric : TireSpray::Original;
     s.blur_amount = gt3r::race::motion_blur_amount(config);
-    s.temporal_aa = word("temporal_aa", "on") != "off";
     s.upscale = gt3r::race::upscale_share(config);
+    // (the built-in upscaling rebuilds the picture with the temporal anti-aliasing: on with it, as with the other upscalers)
+    s.temporal_aa = word("temporal_aa", "on") != "off" || s.upscale < 0.999f;
     s.dlss = gt3r::render::dlss::setting_from_words(word("upscaler", "temporal"), word("upscaling", "off"));
     s.fsr = gt3r::render::fsr::setting_from_words(word("upscaler", "temporal"), word("upscaling", "off"));
     s.asr = gt3r::render::asr::setting_from_words(word("upscaler", "temporal"), word("upscaling", "off"),

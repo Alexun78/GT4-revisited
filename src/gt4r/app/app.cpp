@@ -330,6 +330,7 @@ bool App::init(int argc, char** argv) {
 #endif
     if (gpu_) {
         renderer_ = gpu_->renderer2d();
+        auto_quality_start(); // (a first start: the picture quality for the device, settings/auto_quality.h)
         gpu_->warm_pipelines();
         gt4_pipelines_.start(*gpu_);
         prepare_rendering_passes();

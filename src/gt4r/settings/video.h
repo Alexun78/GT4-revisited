@@ -36,6 +36,8 @@
 //   draw_distance = original ; original: the game's visibility lists and far plane | unlimited: full course scenery (proxies filtered)
 //   showroom_wheels = on     ; on: cars up close in races get the car menus' rims and tires (phones and tablets: off)
 //   thermal = auto           ; auto (on phones and tablets) | on | off: the thermal governor (ThermalSettings below), taken at the start
+//   picture_quality = auto   ; auto | low | medium | high | ultra | custom: the preset the rows above were set by (settings/auto_quality.h;
+//                            ; none yet: chosen for the device at the start)
 
 #include "platform/aspect.h"
 #include "render/car_reflections.h"
