@@ -51,6 +51,8 @@ struct ReplayEffectSettings {
 
     bool use_hdr() const { return lighting_shading != LightingShading::Original; }
     bool use_full_lighting() const { return lighting_shading == LightingShading::Full; }
+    // The ray tracing tier the passes draw (0 off .. 3 full): the setting's, with Full lighting only. The models loaded
+    // for a race keep the triangles to trace when it is above 0 (GpuContext::set_ray_tracing).
     int rt_mode() const { return use_full_lighting() ? int(ray_tracing) : 0; }
     bool use_volumetric_spray() const { return tire_spray == TireSpray::Volumetric; }
     bool use_ps2_trail() const {
