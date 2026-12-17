@@ -803,6 +803,27 @@ FSR comes from AMD's FidelityFX SDK, Copyright (c) 2024 Advanced Micro Devices, 
 ships beside the game as `amd_fidelityfx.license.txt`. Details and measurements: the engine's
 `docs/dev/MODERN_RENDERING.md`.
 
+## Arm ASR
+
+Builds made with `GT3R_ASR` (Windows, Linux and Android, on Vulkan) can rebuild the 3D picture with Arm Accuracy Super
+Resolution, AMD's FSR 2 reworked by Arm for phone and tablet graphics chips, compiled into the game (no extra file).
+Settings > Display, with **Lighting & shading** at Full:
+
+| Setting | `config.ini [video]` | Choices |
+|---|---|---|
+| **Upscaler** | `upscaler` | Built-in (`temporal`, the default), NVIDIA DLSS (`dlss`), AMD FSR (`fsr`), Arm ASR (`asr`) |
+| **Upscaling** | `upscaling` | Off (with Arm ASR: native anti-aliasing), Quality (67%), Balanced (59%), Performance (50%), Ultra Performance (33%) |
+| **ASR shaders** (with Arm ASR) | `asr_preset` | Quality, Balanced (the default), Performance: how much of its work Arm ASR does, whatever the upscaling |
+
+Arm ASR is offered when the game runs on Vulkan on a graphics chip with 16-bit shader arithmetic (every recent phone,
+tablet and PC card). Compared with the built-in upscaler at the same setting it shimmers less when the car stands still
+and keeps edges smoother at Performance in motion, but is a little softer and costs more: 0.1 to 0.3 ms a frame at
+1080p and 0.3 to 1.3 ms at 4K on a mid-range PC card, and more on a tablet (see the engine's
+`docs/dev/MODERN_RENDERING.md`); the built-in upscaler stays the default.
+
+Arm ASR, Copyright (c) 2023 Advanced Micro Devices, Inc., Copyright (c) 2024-2025 Arm Limited, under the MIT license
+(`THIRD-PARTY-NOTICES.md`).
+
 ## Known problems
 
 The ones a player meets first:

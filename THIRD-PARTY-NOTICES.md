@@ -23,8 +23,9 @@ Revisited's engine and includes the components below; their notices follow.
 | [OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK) by The Khronos Group | 1.1.65 | Apache 2.0 | finding the VR headset's software; the Meta Quest APK (`libopenxr_loader.so`), the PC VR package (`openxr_loader.dll`) and the Linux arm64 VR package (`lib/libopenxr_loader.so.1`) only |
 | [NVIDIA Streamline](https://github.com/NVIDIA-RTX/Streamline) | 2.14.16 | MIT (`streamline.license.txt`) | NVIDIA DLSS; `GT3R_DLSS` builds only (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`) |
 | [NVIDIA DLSS](https://developer.nvidia.com/rtx/dlss) (`nvngx_dlss.dll`, from Streamline's SDK) | 310.9.16 | NVIDIA DLSS SDK license (`nvngx_dlss.license.txt`) | DLSS Super Resolution and DLAA on NVIDIA RTX cards; `GT3R_DLSS` builds only. NVIDIA DLSS is a trademark of NVIDIA Corporation |
+| [Arm Accuracy Super Resolution](https://github.com/arm/accuracy-super-resolution-generic-library) (generic library; derived from AMD FidelityFX Super Resolution 2) | 25.06 | MIT | the Arm ASR upscaler, compiled in (its sources and its shaders' SPIR-V); `GT3R_ASR` builds only. Arm and Arm ASR are trademarks of Arm Limited |
 
-SDL, zlib, libchdr with its dependencies, Speex, the OpenXR loader and NVIDIA Streamline with DLSS are fetched at build time from pinned versions and
+SDL, zlib, libchdr with its dependencies, Speex, the OpenXR loader, NVIDIA Streamline with DLSS and Arm ASR are fetched at build time from pinned versions and
 are not part of this repository; the texts below are those of the pinned versions. The fonts'
 licenses and ANGLE's ship beside the program as the files named above.
 
@@ -452,4 +453,29 @@ Copyright The Khronos Group Inc. (the license text as the loader's package carri
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+```
+
+## Arm Accuracy Super Resolution
+
+```text
+Copyright  © 2023 Advanced Micro Devices, Inc.
+Copyright  © 2024-2025 Arm Limited.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
