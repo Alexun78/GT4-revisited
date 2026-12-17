@@ -20,6 +20,8 @@
 #include "formats/pcsx2_textures.h"
 #include "app/text_keyboard.h"
 #include "race/custom_cameras.h"
+#include "render/dlss.h"
+#include "render/frame_gen.h"
 
 #include "base/file.h"
 #include "base/log.h"
@@ -409,15 +411,43 @@ private:
                 if (!note.empty()) r.tag = note;
                 else if (!full_ls) r.tag = "needs Full lighting";
             }
-            // (the 3D picture drawn smaller and rebuilt at the screen's size from the ones before: CinemaOptions::upscale)
-            const bool taa_on = gt3r::to_lower(app.config().get("video", "temporal_aa").value_or("on")) != "off";
-            config_row(app, "Upscaling", "video", "upscaling",
-                       {{"off", "Off"}, {"quality", "Quality (67%)"}, {"balanced", "Balanced (58%)"}, {"performance", "Performance (50%)"}}, "off");
-            PageRow& up = rows_.rows.back();
-            up.enabled = cinema_ok && full_ls && taa_on;
-            if (!note.empty()) up.tag = note;
-            else if (!full_ls) up.tag = "needs Full lighting";
-            else if (!taa_on) up.tag = "needs temporal anti-aliasing";
+            {
+                // The upscaler: the game's own temporal anti-aliasing and upscaling, or NVIDIA DLSS (render/dlss.h) in
+                // their place, greyed with why where it cannot run (another build, no NVIDIA RTX card, its DLLs missing);
+                // a choice made before stays shown. Upscaling: the size either draws the scene at (CinemaOptions::upscale;
+                // Off with DLSS: DLAA; Ultra Performance: DLSS's alone).
+                namespace dlss = gt3r::render::dlss;
+                const dlss::Setting chosen = dlss::setting_from_words(app.config().get("video", "upscaler").value_or("temporal"),
+                                                                       app.config().get("video", "upscaling").value_or("off"));
+                const bool dlss_on = chosen.on && dlss::available();
+                config_row(app, "Upscaler", "video", "upscaler", {{"temporal", "Built-in"}, {"dlss", "NVIDIA DLSS"}}, "temporal");
+                PageRow& upscaler = rows_.rows.back();
+                upscaler.enabled = cinema_ok && full_ls && (dlss::available() || chosen.on);
+                if (!note.empty()) upscaler.tag = note;
+                else if (!full_ls) upscaler.tag = "needs Full lighting";
+                else if (!dlss::available()) upscaler.tag = dlss::unavailable_tag();
+                const bool taa_on = gt3r::to_lower(app.config().get("video", "temporal_aa").value_or("on")) != "off";
+                std::vector<std::pair<std::string, std::string>> sizes = {
+                    {"off", dlss_on ? "Off (DLAA)" : "Off"}, {"quality", "Quality (67%)"}, {"balanced", "Balanced (58%)"},
+                    {"performance", "Performance (50%)"}};
+                if (dlss_on) sizes.emplace_back("ultra_performance", "Ultra Performance (33%)");
+                config_row(app, "Upscaling", "video", "upscaling", sizes, "off");
+                PageRow& up = rows_.rows.back();
+                up.enabled = cinema_ok && full_ls && (taa_on || dlss_on);
+                if (!note.empty()) up.tag = note;
+                else if (!full_ls) up.tag = "needs Full lighting";
+                else if (!up.enabled) up.tag = "needs temporal anti-aliasing";
+                // NVIDIA frame generation (render/frame_gen.h): a picture made between two of the game's in races, with
+                // NVIDIA DLSS; greyed, with why, without a GeForce RTX 40 or later (or Reflex's files).
+                namespace fg = gt3r::render::frame_gen;
+                config_row(app, "Frame generation", "video", "frame_generation", {{"off", "Off"}, {"on", "On (NVIDIA DLSS)"}}, "off");
+                PageRow& gen = rows_.rows.back();
+                gen.enabled = cinema_ok && full_ls && dlss_on && fg::available();
+                if (!note.empty()) gen.tag = note;
+                else if (!full_ls) gen.tag = "needs Full lighting";
+                else if (!fg::available()) gen.tag = fg::unavailable_tag();
+                else if (!dlss_on) gen.tag = "with NVIDIA DLSS";
+            }
             config_row(app, "Tire spray & dust", "video", "tire_spray",
                        {{"original", "Original"}, {"volumetric", "Volumetric"}}, "original");
             PageRow& ts = rows_.rows.back();

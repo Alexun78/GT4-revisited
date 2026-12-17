@@ -26,6 +26,7 @@
 #include "platform/ios_files.h"
 #include "platform/mac_layer.h"
 #include "platform/render_scale.h"
+#include "render/frame_gen.h"
 #include "vfs/mod_archive.h"
 #include "gt3r_version.h"
 #include "gt4r_version.h"
@@ -44,6 +45,27 @@
 #elif defined(__linux__)
 #include <unistd.h>
 #endif
+
+
+namespace {
+
+// NVIDIA frame generation's two targets (render/frame_gen.h), for the context they were made with: kept here so that
+// App's header stays as it is.
+std::unique_ptr<gt3r::render::frame_gen::FramePass> g_frame_pass;
+const gt3r::render::GpuContext* g_frame_pass_gpu = nullptr;
+
+// GT4R_PRESENT_HIDDEN=1: a run without a window still presents its frames, for checks of what only happens at the
+// presentation (NVIDIA frame generation): its window is placed off every display, cannot be focused, is never made the
+// active one and has no taskbar button (SDL presents nothing to a hidden window).
+bool present_hidden() {
+    static const bool on = [] {
+        const char* v = SDL_getenv("GT4R_PRESENT_HIDDEN");
+        return v && *v == '1';
+    }();
+    return on;
+}
+
+} // namespace
 
 namespace gt4r {
 
@@ -257,6 +279,7 @@ bool App::init(int argc, char** argv) {
     window_ = SDL_CreateWindow(kAppName, std::clamp(window_w, 320, 8192), std::clamp(window_h, 180, 8192),
                                SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
                                    (mobile             ? SDL_WINDOW_FULLSCREEN
+                                    : run_.windowless && present_hidden() ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | SDL_WINDOW_UTILITY
                                     : run_.windowless  ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE
                                     : scripted_        ? SDL_WINDOW_NOT_FOCUSABLE
                                     : video_.fullscreen ? SDL_WINDOW_FULLSCREEN
@@ -266,6 +289,11 @@ bool App::init(int argc, char** argv) {
         return false;
     }
     if (!run_.windowless) set_window_icon(window_);
+    if (run_.windowless && present_hidden()) {
+        // Far off every display, then shown there (not activated: SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN above).
+        SDL_SetWindowPosition(window_, -30000, -30000);
+        SDL_ShowWindow(window_);
+    }
     gt3r::render::GpuOptions gpu;
     gpu.msaa = video_.msaa, gpu.anisotropy = video_.anisotropy, gpu.texture_compression = video_.texture_compression;
     gpu.vsync = video_.vsync && !run_.windowless;
@@ -672,6 +700,8 @@ SDL_AppResult App::iterate() {
 #if GT3R_XR
     if (const std::optional<SDL_AppResult> r = xr_begin_frame()) return *r; // (the headset's frame: app_xr.cpp)
 #endif
+    // NVIDIA Reflex's sleep and the frame's start for Streamline (render/frame_gen.h; nothing in other builds).
+    gt3r::render::frame_gen::begin_frame();
     // The last frame's work on this thread, against three quarters of a frame at the rate the frames are shown: the rest is the
     // GPU's, the driver's threads' and the display's. (Not with a headset, which paces the frames, nor with no display.)
     {
@@ -830,7 +860,28 @@ SDL_AppResult App::iterate() {
 #endif
     layout_ui(game, game && screens_.back()->view_fills_narrow());
     Ui::set_prompts(gt3r::button_prompts(*input_, touch_ui_ && touch_.controls().visible(), touch_ui_)); // "{Cross}" in the hints
+    gt3r::render::frame_gen::marker(gt3r::render::frame_gen::Marker::SimulationEnd);
+    gt3r::render::frame_gen::marker(gt3r::render::frame_gen::Marker::RenderSubmitStart);
     begin_gamma_frame();
+    // NVIDIA frame generation ([video] frame_generation): the frame through FramePass's targets, in a window (no frames
+    // are presented without one) and without a headset. It acts only while a race's picture is drawn.
+    bool frame_pass = false;
+    {
+        namespace fg = gt3r::render::frame_gen;
+        fg::set_wanted(fg::setting_from_word(config_.get("video", "frame_generation").value_or("off")));
+        bool headset = false;
+#if GT3R_XR
+        headset = xr_ != nullptr;
+#endif
+        if (!gpu_ || g_frame_pass_gpu != gpu_.get()) g_frame_pass.reset(), g_frame_pass_gpu = nullptr;
+        if (gpu_ && !headset && (!run_.windowless || present_hidden()) && fg::wanted() && fg::available()) {
+            if (!g_frame_pass) g_frame_pass = std::make_unique<fg::FramePass>(*gpu_), g_frame_pass_gpu = gpu_.get();
+            int pw = 0, ph = 0;
+            SDL_GetRenderOutputSize(renderer_, &pw, &ph);
+            frame_pass = g_frame_pass->begin(pw, ph);
+        }
+        if (!frame_pass) fg::present(nullptr, nullptr, 0, 0, nullptr); // (no generation from this frame)
+    }
     ui_->clear();
     back_button_ = {}; // (the page draws it again: page_header)
     if (!screens_.empty()) screens_.back()->render(*this, *ui_);
@@ -844,6 +895,7 @@ SDL_AppResult App::iterate() {
 #if GT3R_XR
     xr_draw_pointer();
 #endif
+    if (frame_pass) g_frame_pass->end(); // (the frame onto the window or the gamma's target; the interface's mask)
     // (GT4R_SHOT_GAMMA=1: the pictures as the window shows them, for checks)
     static const bool shot_gamma = SDL_getenv("GT4R_SHOT_GAMMA") != nullptr;
     if (gamma_frame_ && shot_gamma) gamma_pass_->end(video_.gamma), gamma_frame_ = false;
@@ -877,7 +929,9 @@ SDL_AppResult App::iterate() {
     }
     if (gamma_frame_) gamma_pass_->end(video_.gamma); // (after the pictures: they keep the game's own colors)
     const Uint64 before_present = SDL_GetTicksNS();
-    if (!run_.windowless) SDL_RenderPresent(renderer_);
+    gt3r::render::frame_gen::marker(gt3r::render::frame_gen::Marker::RenderSubmitEnd);
+    gt3r::render::frame_gen::marker(gt3r::render::frame_gen::Marker::PresentStart);
+    if (!run_.windowless || present_hidden()) SDL_RenderPresent(renderer_);
     else {
         // Nothing is presented: the display would hold the frames back (or, asleep, not give a picture to draw into). Reading a
         // pixel back instead has what the frame drew drawn and waits for it, so frames do not pile up. (The middle's: inside the
@@ -889,6 +943,7 @@ SDL_AppResult App::iterate() {
         SDL_DestroySurface(read ? read : SDL_RenderReadPixels(renderer_, nullptr));
         gpu_wait_ms_ = double(SDL_GetTicksNS() - before_present) / 1e6;
     }
+    gt3r::render::frame_gen::marker(gt3r::render::frame_gen::Marker::PresentEnd);
     if (gpu_) gpu_->frame_presented();
 #if GT3R_XR
     if (xr_) xr_->end_frame(); // (the canvases to the headset)
@@ -1076,6 +1131,7 @@ void App::shutdown() {
     disc_.reset();
     if (parting_) SDL_DestroyTexture(parting_), parting_ = nullptr;
     gamma_pass_.reset();
+    g_frame_pass.reset(), g_frame_pass_gpu = nullptr;
     ui_.reset();
     input_.reset();
     if (dialog_mutex_) SDL_DestroyMutex(dialog_mutex_);
