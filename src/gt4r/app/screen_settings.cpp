@@ -22,6 +22,7 @@
 #include "race/custom_cameras.h"
 #include "render/dlss.h"
 #include "render/fsr.h"
+#include "render/asr.h"
 #include "render/frame_gen.h"
 
 #include "base/file.h"
@@ -413,38 +414,50 @@ private:
                 else if (!full_ls) r.tag = "needs Full lighting";
             }
             {
-                // The upscaler: the game's own temporal anti-aliasing and upscaling, or NVIDIA DLSS (render/dlss.h) or
-                // AMD FSR 3.1 (render/fsr.h) in their place, each offered where it runs; greyed with why where neither
-                // does (another build, no NVIDIA RTX card, the DLLs missing); a choice made before stays shown.
-                // Upscaling: the size any of them draws the scene at (CinemaOptions::upscale; Off with DLSS: DLAA, with
-                // FSR: native AA; Ultra Performance: DLSS's and FSR's alone).
+                // The upscaler: the game's own temporal anti-aliasing and upscaling, or NVIDIA DLSS (render/dlss.h), AMD
+                // FSR 3.1 (render/fsr.h) or Arm ASR (render/asr.h) in their place, each offered where it runs; greyed
+                // with why where none does (another build, no NVIDIA RTX card, the DLLs missing); a choice made before
+                // stays shown. Upscaling: the size any of them draws the scene at (CinemaOptions::upscale; Off with DLSS:
+                // DLAA, with FSR or ASR: native AA; Ultra Performance: theirs alone). With ASR, its shader preset.
                 namespace dlss = gt3r::render::dlss;
                 namespace fsr = gt3r::render::fsr;
+                namespace asr = gt3r::render::asr;
                 const std::string upscaler_word = app.config().get("video", "upscaler").value_or("temporal");
                 const std::string upscaling_word = app.config().get("video", "upscaling").value_or("off");
                 const dlss::Setting chosen = dlss::setting_from_words(upscaler_word, upscaling_word);
                 const fsr::Setting chosen_fsr = fsr::setting_from_words(upscaler_word, upscaling_word);
+                const asr::Setting chosen_asr = asr::setting_from_words(upscaler_word, upscaling_word);
                 const bool dlss_on = chosen.on && dlss::available(), fsr_on = chosen_fsr.on && fsr::available();
+                const bool asr_on = chosen_asr.on && asr::available();
                 std::vector<std::pair<std::string, std::string>> upscalers = {{"temporal", "Built-in"}};
                 if (dlss::available() || chosen.on) upscalers.emplace_back("dlss", "NVIDIA DLSS");
                 if (fsr::available() || chosen_fsr.on) upscalers.emplace_back("fsr", "AMD FSR");
+                if (asr::available() || chosen_asr.on) upscalers.emplace_back("asr", "Arm ASR");
                 config_row(app, "Upscaler", "video", "upscaler", upscalers, "temporal");
                 PageRow& upscaler = rows_.rows.back();
                 upscaler.enabled = cinema_ok && full_ls && upscalers.size() > 1;
                 if (!note.empty()) upscaler.tag = note;
                 else if (!full_ls) upscaler.tag = "needs Full lighting";
-                else if (!dlss::available() && !fsr::available()) upscaler.tag = dlss::unavailable_tag();
+                else if (!dlss::available() && !fsr::available() && !asr::available()) upscaler.tag = dlss::unavailable_tag();
                 const bool taa_on = gt3r::to_lower(app.config().get("video", "temporal_aa").value_or("on")) != "off";
                 std::vector<std::pair<std::string, std::string>> sizes = {
-                    {"off", dlss_on ? "Off (DLAA)" : fsr_on ? "Off (native AA)" : "Off"}, {"quality", "Quality (67%)"},
+                    {"off", dlss_on ? "Off (DLAA)" : fsr_on || asr_on ? "Off (native AA)" : "Off"}, {"quality", "Quality (67%)"},
                     {"balanced", "Balanced (58%)"}, {"performance", "Performance (50%)"}};
-                if (dlss_on || fsr_on) sizes.emplace_back("ultra_performance", "Ultra Performance (33%)");
+                if (dlss_on || fsr_on || asr_on) sizes.emplace_back("ultra_performance", "Ultra Performance (33%)");
                 config_row(app, "Upscaling", "video", "upscaling", sizes, "off");
                 PageRow& up = rows_.rows.back();
-                up.enabled = cinema_ok && full_ls && (taa_on || dlss_on || fsr_on);
+                up.enabled = cinema_ok && full_ls && (taa_on || dlss_on || fsr_on || asr_on);
                 if (!note.empty()) up.tag = note;
                 else if (!full_ls) up.tag = "needs Full lighting";
                 else if (!up.enabled) up.tag = "needs temporal anti-aliasing";
+                if (asr_on) {
+                    // Arm's shader presets: Quality is FSR 2's work, Balanced and Performance leave parts of it out.
+                    config_row(app, "ASR shaders", "video", "asr_preset",
+                               {{"quality", "Quality"}, {"balanced", "Balanced"}, {"performance", "Performance"}}, "balanced");
+                    PageRow& pr = rows_.rows.back();
+                    pr.enabled = cinema_ok && full_ls;
+                    if (!note.empty()) pr.tag = note;
+                }
                 // NVIDIA frame generation (render/frame_gen.h): a picture made between two of the game's in races, with
                 // NVIDIA DLSS; greyed, with why, without a GeForce RTX 40 or later (or Reflex's files).
                 namespace fg = gt3r::render::frame_gen;

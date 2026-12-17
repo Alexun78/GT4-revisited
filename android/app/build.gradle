@@ -66,6 +66,13 @@ android {
                           '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON',
                           "-DGT3R_XR=${quest ? 'ON' : 'OFF'}",
                           "-DGT4R_VERSION_SUFFIX=${gt4rVersionSuffix}"
+                // -Pasr: Arm ASR built in (the engine's GT3R_ASR; SDL_DIR must then carry sdl-gt3r-vulkan-interop.patch);
+                // -Pasr=<dir>: from Arm's library already there rather than fetched.
+                if (project.hasProperty('asr')) {
+                    arguments '-DGT3R_ASR=ON'
+                    def asrDir = project.findProperty('asr')
+                    if (asrDir) arguments "-DFETCHCONTENT_SOURCE_DIR_ARM_ASR=${asrDir}"
+                }
                 if (compilerLauncher)
                     arguments "-DCMAKE_C_COMPILER_LAUNCHER=${compilerLauncher}", "-DCMAKE_CXX_COMPILER_LAUNCHER=${compilerLauncher}"
                 targets 'gt4r'

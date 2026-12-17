@@ -206,6 +206,18 @@ TEST(replay_effect_settings) {
     CHECK(race::ReplayEffectSettings::load(d).fsr.mode == gt3r::render::fsr::Mode::NativeAa);
     d.set("video", "upscaler", "temporal");
     CHECK(!race::ReplayEffectSettings::load(d).fsr.on);
+    // Arm ASR: upscaler = asr at upscaling's mode with asr_preset's shaders (balanced by default), neither DLSS nor FSR.
+    d.set("video", "upscaler", "asr");
+    d.set("video", "upscaling", "balanced");
+    const race::ReplayEffectSettings asr = race::ReplayEffectSettings::load(d);
+    CHECK(asr.asr.on && asr.asr.mode == gt3r::render::asr::Mode::Balanced && !asr.fsr.on && !asr.dlss.on);
+    CHECK(asr.asr.preset == gt3r::render::asr::Preset::Balanced);
+    CHECK(race::describe(asr).find("upscaler asr, upscaling balanced, asr_preset balanced") != std::string::npos);
+    d.set("video", "asr_preset", "Performance");
+    CHECK(race::ReplayEffectSettings::load(d).asr.preset == gt3r::render::asr::Preset::Performance);
+    d.set("video", "upscaler", "temporal");
+    d.set("video", "upscaling", "off");
+    CHECK(!race::ReplayEffectSettings::load(d).asr.on);
 
     d.set("video", "replay_trail", "trail");
     const race::ReplayEffectSettings classic_trail = race::ReplayEffectSettings::load(d);
