@@ -42,9 +42,14 @@ if (!quest) {
         p.consumeProcessOutput(new StringBuilder(), new StringBuilder())
         return p.waitFor()
     }
+    // The patches go in this order, and a later one changes lines next to an earlier one's (which then no longer
+    // reverses cleanly): the last one found in the tree counts for those before it.
     sdlPatches.each { patch ->
         if (!patch.exists()) throw new GradleException("SDL patch missing: ${patch} (git submodule update --init?)")
-        if (git(['apply', '--reverse', '--check', '--ignore-whitespace', patch.path]) == 0) return
+    }
+    int done = sdlPatches.size() - 1
+    while (done >= 0 && git(['apply', '--reverse', '--check', '--ignore-whitespace', sdlPatches[done].path]) != 0) --done
+    sdlPatches.drop(done + 1).each { patch ->
         if (git(['apply', '--ignore-whitespace', patch.path]) != 0)
             throw new GradleException("Could not apply ${patch.name} to the SDL tree at ${sdlDir}")
         logger.lifecycle("Applied ${patch.name} to ${sdlDir}")
