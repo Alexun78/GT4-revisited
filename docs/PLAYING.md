@@ -164,7 +164,7 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   (Automatic, the default: on while an enabled mod has pictures drawn narrow for a TV that stretches the console's picture;
   or On, or Off. Each of the mod's pictures drawn narrow is drawn 4/3 wider about its middle, in its shape; the pages, the
   race display's layout and course map, the race's menus (pause, pit, results, Race Monitor), the 3D views and every other picture stay as they are); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
-  rate counter; gamma over the whole picture; anti-aliasing; anisotropic filtering; the 3D views' resolution, and
+  rate counter; gamma over the whole picture; *HDR output* (below); anti-aliasing; anisotropic filtering; the 3D views' resolution, and
   whether it is lowered while the GPU is too slow; *Tire smoke quality*, the tire smoke on the few courses whose data divides its picture (Tsukuba
   Circuit in the wet among them): Full, or Reduced (a quarter of the view's width and height, less work for
   the GPU while smoke covers the screen), Automatic by default (Reduced on phones and tablets); *Car reflection method*: Per pixel (each spot of the paint
@@ -178,6 +178,13 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   draws them: less work for the GPU), Automatic by default (Original on phones and tablets); the draw distance in races (Original: the game's own; Unlimited: the rest of the course too, in races and replays, for
   more work each frame); showroom wheels in races (cars up close get the detailed rims and tires of the car menus; off: the race
   wheels, flat rims with painted spokes; on except on phones and tablets); the 3D renderer.
+- *HDR output* (Display), on an HDR display (Windows with *Use HDR* on, an HDR phone or tablet): the highlights of the
+  lighting passes (the sun on paint and glass, lamps, wet reflections) go brighter than the menus' white, up to the
+  display's peak, while the menus, the movies and the picture's middle tones stay as they are. Off by default;
+  Automatic follows the display's HDR switch; On uses HDR whenever the display offers it. *HDR peak brightness* and *HDR
+  menu white* (in nits) override what the display reports. The three are taken at the next start (the rows say so);
+  *Gamma* is greyed while HDR is on. A display or renderer without HDR greys the row with the reason. Details:
+  `engine/gt3r/docs/dev/HDR.md`.
 - *Audio*: the output device; the music's and the effects' volume, on top of the game's own options (both at 100% to start, so the
   game's own option levels are what plays); whether sounds behind you
   are sent as the console sends them (one side turned over, for a surround decoder) or plain. *Your music* (below).
@@ -212,6 +219,9 @@ limit_60fps = off        ; on: about 60 frames a second on a faster display
 show_fps = off           ; on | off
 fps_resolution = off     ; on: the frame rate counter shows the 3D resolution too (Developer tools)
 gamma = 1.00             ; 0.50 .. 2.00
+hdr = off                ; off | auto (when the display's HDR is on) | on (taken at the start)
+hdr_peak_nits = 0        ; 0: the display's peak | 80 .. 10000
+hdr_ui_nits = 0          ; 0: the display's SDR white | 80 .. 10000
 msaa = 4                 ; 1 | 2 | 4 | 8
 anisotropy = 4           ; 1 | 2 | 4 | 8 | 16
 texture_compression = off ; on: large textures without transparency (mod cars, texture packs) in a quarter of the video memory
