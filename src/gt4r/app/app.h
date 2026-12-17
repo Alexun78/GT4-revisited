@@ -18,6 +18,7 @@
 #include "gt4r/race/course_ahead.h"
 #include "gt4r/settings/run_mode.h"
 #include "gt4r/settings/video.h"
+#include "gt4r/settings/auto_quality.h"
 #include "input/input_manager.h"
 #include "render/detail_budget.h"
 #include "race/custom_cameras.h"
@@ -127,6 +128,12 @@ public:
         return video_.stretch_16_9 == settings::Stretch::On || (video_.stretch_16_9 == settings::Stretch::Automatic && mods_squeezed_);
     }
     void set_video(const settings::Video& v);
+    // Picture quality (app_quality.cpp, settings/auto_quality.h): the device's facts (with `measure`, the GPU's bandwidth
+    // measured too), the tier the automatic choice gave or would give, and a preset chosen on the page (automatic: measured
+    // again and chosen; either way every key of the preset written).
+    settings::DeviceFacts device_facts(bool measure);
+    settings::QualityTier automatic_tier();
+    void choose_picture_quality(std::optional<settings::QualityTier> tier);
     bool renderer_needs_restart() const { return video_.gpu != video_started_; }
     // The HDR settings differ from those the 2D renderer started with (they are taken at the start).
     bool hdr_needs_restart() const {
@@ -333,6 +340,9 @@ private:
     void load_settings();
     void apply_frame_limit();
     double frame_rate_limit() const; // the main loop's rate for the frame limit and the thermal governor (0: vsync's)
+    // The automatic picture quality at a first start, before the pipelines are made (app_quality.cpp).
+    void auto_quality_start();
+    float measure_gpu_bandwidth(); // GB/s, 0 when it cannot be measured
     // The thermal governor ([video] thermal; app_thermal.cpp, the engine's render/thermal_governor.h).
     void thermal_start();                          // at the start, after the 3D resolution
     void thermal_relabel();                        // its steps again: the frame limit or the dynamic resolution changed
