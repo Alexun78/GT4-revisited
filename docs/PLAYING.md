@@ -244,6 +244,7 @@ car_reflection_method = auto ; auto (phones and tablets: triangle) | pixel | tri
 menu_models = screen     ; screen (at the 3D resolution) | console (640x448)
 menu_car_stage = auto    ; auto (phones and tablets: smaller) | full | smaller (Menu car reflections: Enhanced, Original)
 gpu = auto               ; auto | gles | gles_driver | off
+gpu_driver = system      ; system | the file name (without .zip) of an AdrenoTools package in drivers/ (Android, Adreno: "Custom GPU drivers")
 texture_packs = on       ; on | off
 car_detail = original    ; original (the game's own rule) | high (more while the frame rate holds) | full (every car's nearest model)
 generate_mod_lods = off  ; on: simpler far models made for detailed .glb mod cars without their own (car_detail original, high)
@@ -782,6 +783,40 @@ The Upscaler row is greyed, with the reason beside it, when DLSS cannot run: ano
 driver, or NVIDIA's files (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`, `nvngx_dlss.dll`) missing next to
 `gt4r.exe` (Frame generation also needs `sl.dlss_g.dll`, `nvngx_dlssg.dll`, `sl.reflex.dll`, `sl.pcl.dll` and
 `NvLowLatencyVk.dll`). The game then keeps its own. Details, measurements and NVIDIA's license: the engine's `docs/dev/DLSS.md`.
+
+## Custom GPU drivers (Android)
+
+Phones and tablets with a Qualcomm Adreno GPU can run the game on another Vulkan driver than the system's, e.g. Mesa's
+Turnip, as the Switch and Windows emulators do (Eden, Yuzu, Winlator). The driver comes as an AdrenoTools package: a
+`.zip` holding a `meta.json` and the driver's library (`libvulkan_freedreno.so` for Turnip); unpack nothing.
+
+1. Copy the `.zip` into the `drivers` folder of the game's data folder (create it): in the Files app, *GT4 Revisited >
+   drivers*; or over USB with adb on a debug build:
+
+   ```bash
+   adb push Turnip_Gen8_V41.zip /data/local/tmp/
+   adb shell run-as org.gt4revisited.gt4r.debug mkdir -p files/drivers
+   adb shell run-as org.gt4revisited.gt4r.debug cp /data/local/tmp/Turnip_Gen8_V41.zip files/drivers/
+   ```
+
+2. Settings > Display > **Vulkan driver** lists the packages found there (by their `meta.json` name); choose one, or set
+   `gpu_driver = Turnip_Gen8_V41` (the file name without `.zip`) under `[video]` in `config.ini`. **The system's**
+   (`system`) goes back to the phone's own driver.
+3. Restart the game. The log (`gt4r.log`) names the package and the driver the GPU reports:
+
+   ```
+   GPU driver: Turnip_Gen8_V41 (Turnip Gen8 V41 R4, Vulkan 1.4.370, Mesa by StevenMXZ; ...)
+   GPU driver: Turnip_Gen8_V41 on Adreno (TM) 840: Vulkan 1.4.370, driver turnip Mesa driver, Mesa ... (id 18), ...
+   3D renderer: GPU Adreno (TM) 840, driver ...
+   ```
+
+The game unpacks the library into its cache once (again when the `.zip` changes). When the package cannot be used (not
+found, made for a newer Android than the device's `minApi`, no GPU through it, or no 3D device on it) the log says why and
+the game starts on the system's driver; the Settings row then says *not loaded*. When the game stops (a crash, or it hangs
+and is closed) before it has shown 300 frames on the package, the next start is on the system's driver, once, and the log
+says so; the one after tries the package again. To stop using a driver that crashes the game, set
+`gpu_driver = system` again in `config.ini` (or remove the `.zip`). Only the Android arm64 build (the APK on phones and
+tablets) has the row; Turnip packages are for Adreno GPUs only (6xx, 7xx and 8xx: check the package's notes for yours).
 
 ## Known problems
 

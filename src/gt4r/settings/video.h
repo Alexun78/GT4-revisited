@@ -28,6 +28,7 @@
 //   gamma = 1.00             ; 0.50 .. 2.00, above 1 lighter
 //   menu_models = screen     ; screen (the 3D resolution, render_scale) | console (640x448): the cars and prizes in the menus
 //   gpu = auto               ; auto | gles | gles_driver | off (the 2D pages only); taken at the start
+//   gpu_driver = system      ; system | an AdrenoTools package in drivers/ (Android arm64; the app reads it: the engine's render/vulkan_driver.h)
 //   loading_page = quick     ; quick | original: the pages between menu projects and before a race
 //   texture_packs = on       ; off: the game's own textures
 //   car_detail = original    ; original: the game's | high: more than that while the frame rate holds | full: every car's nearest model

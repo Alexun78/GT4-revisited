@@ -23,8 +23,9 @@ Revisited's engine and includes the components below; their notices follow.
 | [OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK) by The Khronos Group | 1.1.65 | Apache 2.0 | finding the VR headset's software; the Meta Quest APK (`libopenxr_loader.so`), the PC VR package (`openxr_loader.dll`) and the Linux arm64 VR package (`lib/libopenxr_loader.so.1`) only |
 | [NVIDIA Streamline](https://github.com/NVIDIA-RTX/Streamline) | 2.14.16 | MIT (`streamline.license.txt`) | NVIDIA DLSS; `GT3R_DLSS` builds only (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`) |
 | [NVIDIA DLSS](https://developer.nvidia.com/rtx/dlss) (`nvngx_dlss.dll`, from Streamline's SDK) | 310.9.16 | NVIDIA DLSS SDK license (`nvngx_dlss.license.txt`) | DLSS Super Resolution and DLAA on NVIDIA RTX cards; `GT3R_DLSS` builds only. NVIDIA DLSS is a trademark of NVIDIA Corporation |
+| [libadrenotools](https://github.com/bylaws/libadrenotools) with [liblinkernsbypass](https://github.com/bylaws/liblinkernsbypass) by Billy Laws | 8fae8ce (2024-09-10) | BSD-2-Clause | loading a custom Vulkan driver on Adreno GPUs (`[video] gpu_driver`); the Android arm64 APK only (built in, and `libmain_hook.so`, `libhook_impl.so`) |
 
-SDL, zlib, libchdr with its dependencies, Speex, the OpenXR loader and NVIDIA Streamline with DLSS are fetched at build time from pinned versions and
+SDL, zlib, libchdr with its dependencies, Speex, the OpenXR loader, libadrenotools and NVIDIA Streamline with DLSS are fetched at build time from pinned versions and
 are not part of this repository; the texts below are those of the pinned versions. The fonts'
 licenses and ANGLE's ship beside the program as the files named above.
 
@@ -452,4 +453,37 @@ Copyright The Khronos Group Inc. (the license text as the loader's package carri
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+```
+
+## libadrenotools and liblinkernsbypass
+
+The Android arm64 build links libadrenotools (and its submodule liblinkernsbypass), fetched at build time from the
+pinned commit (`cmake/AdrenoTools.cmake`); its hook libraries (`libmain_hook.so`, `libhook_impl.so`) ship in the APK.
+Both are under the same license:
+
+```
+BSD 2-Clause License
+
+Copyright (c) 2021, Billy Laws
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
