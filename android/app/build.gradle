@@ -29,20 +29,27 @@ if (!file("${sdlDir}/android-project").exists()) {
 // The shared engine's changes to SDL that the phone and tablet build needs, applied to the SDL tree when missing (as
 // the engine's cmake/ApplyPatches.cmake does on desktops; fetch-sdl.sh applies the same): the pipeline cache file
 // (GpuOptions::pipeline_cache) and the Vulkan objects behind SDL's (sdl-gt3r-vulkan-interop.patch), which the GPU time per
-// pass (GT3R_GPU_TIMING=1, always built on Android) and Arm ASR (-Pasr) record through. A tree given with -PSDL_DIR is
+// pass (GT3R_GPU_TIMING=1, always built on Android) and Arm ASR (-Pasr) record through, then a fragment shading rate per
+// pipeline (sdl-gt3r-shading-rate.patch, the engine's GT3R_VRS=1). A tree given with -PSDL_DIR is
 // patched the same way; one where a patch neither is in nor applies stops the build.
 if (!quest) {
     def engineDir = file("${rootDir}/../engine/gt3r")
     def sdlPatches = [file("${engineDir}/android/sdl-pipeline-cache.patch"),
-                      file("${engineDir}/cmake/patches/sdl-gt3r-vulkan-interop.patch")]
+                      file("${engineDir}/cmake/patches/sdl-gt3r-vulkan-interop.patch"),
+                      file("${engineDir}/cmake/patches/sdl-gt3r-shading-rate.patch")]
     def git = { List<String> args ->
         def p = (['git', '-C', sdlDir.path] + args).execute()
         p.consumeProcessOutput(new StringBuilder(), new StringBuilder())
         return p.waitFor()
     }
+    // The patches go in this order, and a later one changes lines next to an earlier one's (which then no longer
+    // reverses cleanly): the last one found in the tree counts for those before it.
     sdlPatches.each { patch ->
         if (!patch.exists()) throw new GradleException("SDL patch missing: ${patch} (git submodule update --init?)")
-        if (git(['apply', '--reverse', '--check', '--ignore-whitespace', patch.path]) == 0) return
+    }
+    int done = sdlPatches.size() - 1
+    while (done >= 0 && git(['apply', '--reverse', '--check', '--ignore-whitespace', sdlPatches[done].path]) != 0) --done
+    sdlPatches.drop(done + 1).each { patch ->
         if (git(['apply', '--ignore-whitespace', patch.path]) != 0)
             throw new GradleException("Could not apply ${patch.name} to the SDL tree at ${sdlDir}")
         logger.lifecycle("Applied ${patch.name} to ${sdlDir}")
