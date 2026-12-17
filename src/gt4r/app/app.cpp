@@ -301,6 +301,7 @@ bool App::init(int argc, char** argv) {
     // The Vulkan pipelines built in one run, kept for the next (the Android build's SDL, android/fetch-sdl.sh; other builds' SDL
     // ignores it).
     gpu.pipeline_cache = user_data_dir() + "vulkan_pipelines.cache";
+    gpu.texture_cache = user_data_dir() + "texture_cache/"; // ([video] texture_compression's ASTC textures, render/block_cache.h)
     gpu.angle = video_.gpu != settings::Gpu::GlesDriver;
     // A stencil for the cars' reflections per pixel (CarVisual::Options::frame_alpha), where the setting asks for it
     gpu.stencil = gt3r::render::wants_per_pixel(video_.car_reflections, gt3r::platform::is_mobile());
