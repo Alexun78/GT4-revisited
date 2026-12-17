@@ -3,6 +3,7 @@
 #include "base/config.h"
 #include "platform/render_scale.h"
 #include "render/gamma_pass.h"
+#include "render/video_settings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -95,6 +96,10 @@ Video Video::load(const gt3r::IniDocument& c) {
         v.menu_car_stage = t == "full" ? MenuCarStage::Full : t == "smaller" ? MenuCarStage::Smaller : MenuCarStage::Automatic;
     }
     v.gamma = gt3r::render::parse_gamma(c.get(kSection, "gamma").value_or(""));
+    {
+        const gt3r::render::HdrSettings h = gt3r::render::hdr_settings(c);
+        v.hdr = h.mode, v.hdr_peak_nits = h.peak_nits, v.hdr_ui_nits = h.ui_nits;
+    }
     // (the shared engine's reading takes an unknown word for 16:9: here only "16:9" and "4:3" are other than the screen's shape)
     if (const auto a = c.get(kSection, "aspect")) {
         const std::string t = gt3r::to_lower(gt3r::trim(*a));
@@ -137,6 +142,14 @@ void Video::save(gt3r::IniDocument& c) const {
         if (gt3r::render::gamma_changes(gamma)) c.set(kSection, "gamma", two_digits(gamma));
         else c.remove(kSection, "gamma");
     }
+    if (hdr != was.hdr) c.set(kSection, "hdr", gt3r::render::hdr_mode_word(hdr));
+    const auto nits = [&c](const char* key, float now, float before) {
+        if (now == before) return;
+        if (now > 0) c.set(kSection, key, std::to_string(int(std::lround(now))));
+        else c.remove(kSection, key);
+    };
+    nits("hdr_peak_nits", hdr_peak_nits, was.hdr_peak_nits);
+    nits("hdr_ui_nits", hdr_ui_nits, was.hdr_ui_nits);
     if (aspect != was.aspect) c.set(kSection, "aspect", gt3r::platform::aspect_value(aspect));
     if (split_side_by_side != was.split_side_by_side) c.set(kSection, "split_screen", split_side_by_side ? "side_by_side" : "stacked");
     if (gpu != was.gpu) c.set(kSection, "gpu", gpu_value(gpu));

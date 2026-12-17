@@ -49,6 +49,7 @@ std::string two_digits(float v) {
 void App::load_settings() {
     video_ = settings::Video::load(config_);
     video_started_ = video_.gpu;
+    hdr_started_ = video_;
     sound_settings_.device = config_.get("audio", "device").value_or("");
     sound_settings_.music = level_of(config_, "music_volume", sound_settings_.music);
     sound_settings_.effects = level_of(config_, "effects_volume", sound_settings_.effects);

@@ -2850,7 +2850,7 @@ void RaceWorld::draw_icons(Ui& ui, const SDL_FRect& canvas, std::span<const Icon
             const SDL_FRect dst{canvas.x + (ic.x - 32) * sx, canvas.y + (ic.y - 16) * sy, 64 * sx, 32 * sy};
             SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
             SDL_SetTextureAlphaModFloat(t, std::clamp(ic.opacity, 0.0f, 1.0f));
-            SDL_RenderTexture(ui.renderer(), t, nullptr, &dst);
+            render::render_picture(ui.renderer(), t, nullptr, &dst);
             continue;
         }
         if (icon_items(ic, items)) opacity = std::max(opacity, ic.opacity);

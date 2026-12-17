@@ -232,6 +232,43 @@ private:
 
     // --- Display ---
 
+    // HDR output ([video] hdr, hdr_peak_nits, hdr_ui_nits: taken at the start), greyed with the reason where the display
+    // or the renderer offers none.
+    template <typename Set>
+    void hdr_rows(App& app, const settings::Video& v, const Set& set) {
+        const gt3r::render::GpuContext* gpu = app.gpu();
+        PageRow& r = rows_.choice("HDR output", {"Off", "Automatic", "On"}, size_t(std::clamp(v.hdr, 0, 2)),
+                                  [set](size_t i) { set([&](auto& n) { n.hdr = int(i); }); });
+        const char* why = !gpu ? "needs the 3D renderer" : gpu->gles() ? "needs Vulkan" : !gpu->hdr_output_supported() ? "no HDR on this display" : nullptr;
+        if (why) {
+            r.enabled = false, r.tag = why;
+            return;
+        }
+        if (app.hdr_needs_restart()) r.tag = "after a restart";
+        else if (v.hdr == 1 && !gpu->hdr_output()) r.tag = "the display's HDR is off";
+        if (v.hdr == 0) return;
+        // (0: the display's own; the value it reports beside it while the output is on.)
+        const float white = gpu->hdr_output() ? gpu->sdr_white() * 80.0f : 0.0f;
+        const float peak = gpu->hdr_output() ? gpu->hdr_headroom() * white : 0.0f;
+        // (Below 80 nits there is only 0, the display's: a step down from 80 goes there, a step up from 0 to 80.)
+        const auto nits_step = [](float n, float was) { return n <= 1 ? 0.0f : n >= 80 ? n : was >= 80 ? 0.0f : 80.0f; };
+        const auto nits_text = [](float reported) {
+            return [reported](float n) {
+                char b[48];
+                if (n > 0) std::snprintf(b, sizeof b, "%d nits", int(std::lround(n)));
+                else if (reported > 0) std::snprintf(b, sizeof b, "The display's, %d nits", int(std::lround(reported)));
+                else std::snprintf(b, sizeof b, "The display's");
+                return std::string(b);
+            };
+        };
+        rows_.slider("HDR peak brightness", v.hdr_peak_nits, 0, 4000, 50, nits_text(v.hdr_peak_nits > 0 ? 0 : peak),
+                     [set, nits_step, was = v.hdr_peak_nits](float n) { set([&](auto& s) { s.hdr_peak_nits = nits_step(n, was); }); });
+        if (app.hdr_needs_restart()) rows_.rows.back().tag = "after a restart";
+        rows_.slider("HDR menu white", v.hdr_ui_nits, 0, 500, 10, nits_text(v.hdr_ui_nits > 0 ? 0 : white),
+                     [set, nits_step, was = v.hdr_ui_nits](float n) { set([&](auto& s) { s.hdr_ui_nits = nits_step(n, was); }); });
+        if (app.hdr_needs_restart()) rows_.rows.back().tag = "after a restart";
+    }
+
     void display(App& app) {
         App* a = &app;
         const settings::Video v = app.video();
@@ -280,6 +317,8 @@ private:
         PageRow& gamma = rows_.rows.back();
         gamma.other = [set] { set([](auto& n) { n.gamma = 1.0f; }); }, gamma.other_hint = "unchanged";
         gamma.enabled = app.gpu() != nullptr;
+        if (app.gpu() && app.gpu()->hdr_output()) gamma.enabled = false, gamma.tag = "off with HDR";
+        hdr_rows(app, v, set);
 
         picture_quality(app, v, set);
         const std::vector<int> levels = app.gpu() ? app.gpu()->msaa_levels() : std::vector<int>{1, 2, 4, 8};
