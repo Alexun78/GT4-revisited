@@ -24,6 +24,7 @@
 #include "render/fsr.h"
 #include "render/asr.h"
 #include "render/frame_gen.h"
+#include "render/vulkan_driver.h"
 
 #include "base/file.h"
 #include "base/log.h"
@@ -134,6 +135,7 @@ public:
             discs_known_ = false;
             if (page_ == kMods) app.rescan_mods();
             if (page_ == kAudio) app.follow_music_folder(true); // (songs copied in meanwhile)
+            gpu_drivers_.reset(); // (driver packages copied in meanwhile)
         }
         if (question_.open()) return question_.update(app);
         if (job_ && job_->stage() != InstallJob::Stage::Planned) return; // (unpacking: it waits)
@@ -493,6 +495,32 @@ private:
         else
 #endif
             rows_.info("Graphics driver", driver_name(app));
+        vulkan_driver_row(app);
+    }
+
+    // Android arm64: the Vulkan driver ([video] gpu_driver, the engine's render/vulkan_driver.h), the system's or a package
+    // copied into drivers/ (docs/PLAYING.md "Custom GPU drivers"). Taken at the start.
+    void vulkan_driver_row(App& app) {
+        namespace vd = gt3r::render::vulkan_driver;
+        if (!vd::supported()) return;
+        if (!gpu_drivers_) gpu_drivers_ = vd::find_packages(user_data_dir() + "drivers/");
+        std::vector<std::pair<std::string, std::string>> drivers{{"system", "The system's"}};
+        for (const vd::Package& p : *gpu_drivers_) drivers.emplace_back(p.id, p.name + (p.package_version.empty() ? "" : " " + p.package_version));
+        const std::string chosen = app.config().get("video", "gpu_driver").value_or("system");
+        std::string now = "system";
+        if (!vd::is_system(chosen)) {
+            if (const vd::Package* p = vd::find_package(*gpu_drivers_, chosen)) now = p->id;
+            else now = chosen, drivers.emplace_back(chosen, chosen + " (not in drivers/)");
+        }
+        App* a = &app;
+        PageRow& r = rows_.pick("Vulkan driver", drivers, now, [a](const std::string& v) {
+            a->config().set("video", "gpu_driver", v);
+            a->save_config();
+        });
+        const std::string started = vd::requested().empty() ? "system" : vd::requested();
+        const vd::Package* started_package = vd::find_package(*gpu_drivers_, started);
+        if (gt3r::to_lower(started_package ? started_package->id : started) != gt3r::to_lower(now)) r.tag = "after a restart";
+        else if (now != "system" && vd::in_use().empty()) r.tag = "not loaded: the system's in use (see the log)";
     }
 
     static std::string driver_name(App& app) {
@@ -1420,6 +1448,7 @@ private:
     bool on_tabs_ = false, look_again_ = true, discs_known_ = false, message_bad_ = false, previewing_ = false, asked_ = false;
     bool song_list_ = false, music_picking_ = false, music_refused_ = false; // (Your music)
     PageRows rows_;
+    std::optional<std::vector<gt3r::render::vulkan_driver::Package>> gpu_drivers_; // (the Vulkan driver row's, read once)
     UiRect tabs_[kPages];
     PageQuestion question_;
     std::vector<Known> discs_;
