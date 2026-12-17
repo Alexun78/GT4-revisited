@@ -791,8 +791,8 @@ frames written. Back returns to the photo mode. The export is the shared engine'
 
 ## Picture quality for your device
 
-At the first start the game measures the GPU for a moment (two 16 MB pictures copied onto each other a few dozen times:
-the memory bandwidth the passes at the picture's size depend on, 0.1 s on a slow phone) and picks a preset, so that it
+At the first start the game measures the GPU for a moment (two 16 MB pictures copied onto each other for up to a quarter of a second:
+the memory bandwidth the passes at the picture's size depend on) and picks a preset, so that it
 plays well at once on anything from a small phone to a gaming PC, with nothing to set:
 
 | Preset | What it sets |
@@ -803,7 +803,7 @@ plays well at once on anything from a small phone to a gaming PC, with nothing t
 | **High** | Full lighting, temporal anti-aliasing and the built-in upscaling at Performance (50%), volumetric spray, more car detail while the frame rate holds, dynamic resolution |
 | **Ultra** | Full lighting at the full size, ray tracing (Standard) on a GPU with ray tracing hardware, every car's nearest model, the draw distance unlimited |
 
-How it chooses: the measured bandwidth points to a preset (under 4 GB/s Lite, under 8 Low, under 25 Medium, under 120 High, above that
+How it chooses: the measured bandwidth points to a preset (under 4 GB/s Lite, under 8 Low, under 25 Medium, under 100 High, above that
 Ultra), held within what the GPU's name allows, so that one odd measure cannot go far wrong: a Mali-G57 or G52 MC2, an Adreno
 610, a PowerVR or an Intel HD Graphics is Lite, a Mali-G615 MC2 Low or Medium, an Adreno 730 Medium or High, an Adreno 740 or 8xx High, an Intel UHD or
 Iris Xe at most Medium, an RTX at least High. Phones and tablets go no higher than High (they would only heat up and

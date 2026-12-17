@@ -67,7 +67,7 @@ struct TierRange {
 };
 TierRange tier_range(std::string_view gpu, bool mobile);
 
-// The tier a measured bandwidth points to: under 4 GB/s Lite, under 8 Low, under 25 Medium, under 120 High, above that Ultra.
+// The tier a measured bandwidth points to: under 4 GB/s Lite, under 8 Low, under 25 Medium, under 100 High, above that Ultra.
 QualityTier tier_by_bandwidth(float gbps);
 
 struct TierChoice {

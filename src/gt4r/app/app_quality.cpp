@@ -36,14 +36,16 @@ std::string one_decimal(float v) {
 } // namespace
 
 // Two 2048 x 2048 pictures of noise (16 MB each, past the GPU's caches; noise, as a tile GPU's frame-buffer compression
-// would shrink a plain one) copied one onto the other: a few to start, then three rounds of 12, the fastest round taken.
-// Each copy reads and writes 32 MB: the bandwidth the passes at the picture's size live on, measured in about 0.1 s on a
-// slow phone and a few milliseconds on a computer's graphics card.
+// would shrink a plain one) copied one onto the other: a few to start, then rounds of 12 for a quarter of a second (at
+// most 60 rounds, at least 3; an idle GPU clocks up meanwhile), the fastest round taken.
+// Each copy reads and writes 32 MB: the bandwidth the passes at the picture's size live on, measured in 0.2 to 0.5
+// second.
 float App::measure_gpu_bandwidth() {
     if (!gpu_) return 0;
     SDL_GPUDevice* dev = gpu_->device();
     constexpr Uint32 kSize = 2048, kBytes = kSize * kSize * 4;
-    constexpr int kCopies = 12, kRounds = 3;
+    constexpr int kCopies = 12, kMinRounds = 3, kMaxRounds = 60;
+    constexpr double kMinSeconds = 0.25; // (an idle GPU clocks up within a tenth of a second or so: rounds until then)
     SDL_GPUTextureCreateInfo ti{};
     ti.type = SDL_GPU_TEXTURETYPE_2D;
     ti.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -91,9 +93,14 @@ float App::measure_gpu_bandwidth() {
             for (Uint32 i = 0; i < kSize * kSize; ++i) x ^= x << 13, x ^= x >> 17, x ^= x << 5, p[i] = x;
             SDL_UnmapGPUTransferBuffer(dev, up);
             double best = 1e9;
+            const Uint64 t_start = SDL_GetTicksNS();
             if (run(2, true) >= 0)
-                for (int r = 0; r < kRounds; ++r)
-                    if (const double s = run(kCopies, false); s > 0) best = std::min(best, s);
+                for (int r = 0; r < kMaxRounds; ++r) {
+                    const double s = run(kCopies, false);
+                    if (s <= 0) break;
+                    best = std::min(best, s);
+                    if (r + 1 >= kMinRounds && (SDL_GetTicksNS() - t_start) / 1e9 >= kMinSeconds) break;
+                }
             if (best < 1e8) gbps = float(double(kCopies) * 2.0 * kBytes / best / 1e9);
         }
         SDL_ReleaseGPUTransferBuffer(dev, up);

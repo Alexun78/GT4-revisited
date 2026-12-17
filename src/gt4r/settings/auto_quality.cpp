@@ -184,7 +184,7 @@ QualityTier tier_by_bandwidth(float gbps) {
     if (gbps < 4) return T::Lite;
     if (gbps < 8) return T::Low;
     if (gbps < 25) return T::Medium;
-    if (gbps < 120) return T::High;
+    if (gbps < 100) return T::High; // (an RTX 2000 Ada measures 120 to 190 from run to run)
     return T::Ultra;
 }
 
