@@ -11,6 +11,18 @@ docs/dev/MODERN_RENDERING.md.
   before it, then sharpened)
 - From GT3 Revisited's pending work: compute-shader ray tracing (Off, Shadows only, Standard, Full), course cut-outs by
   alpha-to-coverage, the faster pipelines of its pull requests 750 and 650
+- Settings > Display > Upscaler, with Full lighting: AMD FSR 3.1 (`upscaler = fsr`, Windows builds made with `GT3R_FSR`)
+  and Arm ASR (`upscaler = asr`, `asr_preset`; Windows, Linux and Android builds made with `GT3R_ASR`) beside NVIDIA DLSS;
+  the game's own upscaler stays the default (PLAYING.md "AMD FSR", "Arm ASR")
+- Phones and tablets: a thermal governor (`[video] thermal = auto`, on by itself on phones and tablets only) holds a frame
+  rate a warm device can keep, lowering the frame rate (120, 90, 60) and then the 3D resolution ahead of the system's
+  throttling, raising them again as it cools
+- Android arm64: custom Vulkan drivers from AdrenoTools packages (Mesa Turnip for Adreno, malisx2 for Mali) in the data
+  folder's `drivers/`, Settings > Display > Vulkan driver (`gpu_driver`, the system's by default); a start that crashes on a
+  package falls back to the system's driver once (PLAYING.md "Custom GPU drivers")
+- Texture compression (still off by default) encodes ASTC with Arm's astcenc: on phones and tablets the disc's textures
+  and a texture pack's pictures too, kept in `texture_cache/` for the next start
+- `GT3R_GPU_TIMING=1`: the GPU's time per pass in the log (the Android APK and builds with SDL's Vulkan interop change)
 
 ### Faster
 
@@ -25,6 +37,8 @@ docs/dev/MODERN_RENDERING.md.
 - The cars' reflection map drawn in one pass instead of six, never drawing into the cube itself (for phones and
   tablets, and the Adreno 650's flickering)
 - Phones and tablets: the lighting's G-buffer written in the scene's own pass instead of a second pass
+- Arm Mali and Immortalis GPUs: the Full passes at the picture's size (upscaler, sharpening, bloom, motion blur) in half
+  precision, the upscaler's history written once (`GT3R_HALF_PRECISION=0` turns it off)
 
 ### Fixed
 

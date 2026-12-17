@@ -22,9 +22,12 @@ replaces it or its saves. Its disc image is chosen once, as a new install's is. 
 
 `fetch-sdl.sh` checks out SDL3, at the release the shared engine pins, into
 `android/third_party/SDL`. That one checkout supplies both SDL's Java glue (`org.libsdl.app`)
-and the native library, so the two always match. It then applies the shared engine's one change to SDL
+and the native library, so the two always match. It then applies the shared engine's changes to SDL
 (`engine/gt3r/android/sdl-pipeline-cache.patch`): the Vulkan device keeps the pipelines it builds in
-`vulkan_pipelines.cache` in the user data folder, so later starts skip building them again. The top-level `CMakeLists.txt` builds the game
+`vulkan_pipelines.cache` in the user data folder, so later starts skip building them again; and
+`engine/gt3r/cmake/patches/sdl-gt3r-vulkan-interop.patch`: the Vulkan objects behind SDL's, for the GPU time per pass
+(`GT3R_GPU_TIMING=1`) and Arm ASR (`-Pasr`). `app/build.gradle` applies both to the SDL tree (also one given with
+`-PSDL_DIR=<dir>`) when they are missing, and stops if one does not apply. The top-level `CMakeLists.txt` builds the game
 as `libmain.so`, which SDL's activity loads.
 
 What the app is made of:

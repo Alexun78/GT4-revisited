@@ -270,6 +270,9 @@ tire_spray = original    ; original | volumetric
 motion_blur = light      ; off | light | full (with lighting_shading = full)
 temporal_aa = on         ; on | off (with lighting_shading = full)
 upscaling = off          ; off | quality (67%) | balanced (58%) | performance (50%) (with full lighting and temporal_aa)
+upscaler = temporal      ; temporal (the game's own) | dlss | fsr | asr: in builds that have them ("NVIDIA DLSS", "AMD FSR",
+                         ;   "Arm ASR"; their upscaling also takes ultra_performance (33%), and off is their native AA)
+asr_preset = balanced    ; quality | balanced | performance: how much of its work Arm ASR does (with upscaler = asr)
 [cameras]
 race_views = original    ; original | all
 in_car_shake = on        ; on | off
@@ -932,6 +935,10 @@ GT4R_DATA_DIR=<a scratch folder> SDL_AUDIODRIVER=dummy gt4r <disc> \
 - Scripted runs open no file windows, folders or full screen (`GT4R_DIALOG=<path>` is a file
   window's answer). `GT4R_WINDOW=1600x700` is the window's size, `GT4R_SHOT_GAMMA=1` takes the pictures with the
   gamma, `GT4R_CRASH_TEST=throw` (`segv`, `abort`) closes the app as a fault would.
+- `GT3R_GPU_TIMING=1` logs the GPU's time in each of the 3D picture's passes every 300 frames (`GT3R_GPU_TIMING_FRAMES=<n>`),
+  in builds with SDL's Vulkan interop change (the Android APK, and `GT3R_VULKAN_EXT`, `GT3R_DLSS` or `GT3R_ASR` builds);
+  `GT3R_HALF_PRECISION=0` or `1` forces the Full passes' half-precision builds off or on (on by themselves on Arm Mali and
+  Immortalis GPUs only). Details: the engine's `docs/dev/MODERN_RENDERING.md`.
 
 ## Sweeps (for checks)
 
