@@ -27,7 +27,9 @@ fi
 # The shared engine's change to SDL: the Vulkan device keeps its pipelines in a file between runs (GpuOptions::pipeline_cache).
 # Then the Vulkan objects behind SDL's (sdl-gt3r-vulkan-interop.patch), for the GPU time per pass and Arm ASR. The app's
 # build.gradle applies both as well when they are missing.
-for patch in ../../../engine/gt3r/android/sdl-pipeline-cache.patch ../../../engine/gt3r/cmake/patches/sdl-gt3r-vulkan-interop.patch; do
+# Last, a fragment shading rate per pipeline (sdl-gt3r-shading-rate.patch: the engine's GT3R_VRS=1).
+for patch in ../../../engine/gt3r/android/sdl-pipeline-cache.patch ../../../engine/gt3r/cmake/patches/sdl-gt3r-vulkan-interop.patch \
+             ../../../engine/gt3r/cmake/patches/sdl-gt3r-shading-rate.patch; do
   if ! git -C third_party/SDL apply --reverse --check --ignore-whitespace "$patch" 2>/dev/null; then
     git -C third_party/SDL apply --ignore-whitespace "$patch"
   fi
