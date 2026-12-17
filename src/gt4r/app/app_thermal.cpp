@@ -4,12 +4,14 @@
 
 #include "gt4r/app/app.h"
 
+#include "base/file.h"
 #include "base/log.h"
 #include "platform/render_scale.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <string>
 
 namespace gt4r {
@@ -21,6 +23,31 @@ constexpr int kForecastS = 10;  // the headroom forecast's horizon
 constexpr double kTraceS = 30;  // a line of the state in the log
 
 double now_s() { return double(SDL_GetTicksNS()) / 1e9; }
+
+// The step reached, kept from one run to the next (each race of a scripted series is a run of its own; a player may close
+// the game and open it again warm): <user data>/thermal_state.txt, "<fps> <resolution limit> <seconds since 1970>". Taken
+// back when under 15 minutes old: the device has not had time to cool, and the cool rule steps up if it has.
+constexpr double kStateMaxAgeS = 15 * 60;
+
+std::string state_path() { return gt4r::user_data_dir() + "thermal_state.txt"; }
+
+void save_state(const gt3r::render::ThermalStep& s) {
+    char b[96];
+    const int n = std::snprintf(b, sizeof b, "%.3f %.3f %lld\n", double(s.fps), double(s.scale), (long long)std::time(nullptr));
+    if (n > 0) gt3r::write_host_file(state_path(), gt3r::ByteSpan(reinterpret_cast<const gt3r::u8*>(b), size_t(n)));
+}
+
+std::optional<gt3r::render::ThermalStep> load_state(double& age_s) {
+    const std::optional<gt3r::Bytes> f = gt3r::read_host_file(state_path());
+    if (!f) return std::nullopt;
+    const std::string text(reinterpret_cast<const char*>(f->data()), f->size());
+    double fps = 0, scale = 0;
+    long long at = 0;
+    if (std::sscanf(text.c_str(), "%lf %lf %lld", &fps, &scale, &at) != 3 || !(fps > 0)) return std::nullopt;
+    age_s = double((long long)std::time(nullptr) - at);
+    if (age_s < 0 || age_s > kStateMaxAgeS) return std::nullopt;
+    return gt3r::render::ThermalStep{float(fps), 0, float(scale)};
+}
 
 std::string steps_text(const std::vector<gt3r::render::ThermalStep>& ladder) {
     std::string out;
@@ -69,7 +96,12 @@ void App::thermal_start() {
     const std::vector<float> rates = thermal_settings_.display ? gt3r::platform::display_refresh_rates() : std::vector<float>{};
     const bool battery = thermal_game_mode_ == 3; // (the player's choice in the system's game settings: 60 at the most)
     const std::vector<float> scales = gt3r::render::thermal_scales(dynamic_on_ ? dynamic_.max_scale() : 0, gt3r::render::DynamicScale::kMin, dynamic_on_);
-    thermal_.reset(gt3r::render::thermal_ladder(rates, float(refresh_rate()), video_.limit_60fps || battery, scales), 0, t);
+    std::vector<gt3r::render::ThermalStep> ladder = gt3r::render::thermal_ladder(rates, float(refresh_rate()), video_.limit_60fps || battery, scales);
+    double age = 0;
+    const std::optional<gt3r::render::ThermalStep> kept = load_state(age);
+    const size_t start = kept ? gt3r::render::ThermalGovernor::nearest(ladder, *kept) : 0;
+    thermal_.reset(std::move(ladder), start, t);
+    if (kept) LOG_INFO("Thermal governor: starts at %s, the step reached %.0f s ago", gt3r::render::describe(thermal_.current()).c_str(), age);
     std::string rate_list;
     for (float r : rates) rate_list += (rate_list.empty() ? "" : ", ") + std::to_string(int(std::lround(r)));
     LOG_INFO("Thermal governor: on; warm at %.2f, hot at %.2f, cool under %.2f (headroom %d s ahead); display rates %s%s; game mode %s; steps: %s",
@@ -105,6 +137,7 @@ void App::thermal_apply() {
         thermal_hz_asked_ = s.display_hz;
         gt3r::platform::prefer_display_refresh(s.display_hz);
     }
+    thermal_vote_surface();
     // The frame limit (without apply_frame_limit's start over of the car detail: the same display).
     if (!unpaced_) {
         const double rate = frame_rate_limit();
@@ -122,6 +155,19 @@ void App::thermal_apply() {
             gpu_->set_render_scale(dynamic_.scale());
         }
     }
+}
+
+// The step's rate voted on the window's surface too (SurfaceFlinger's choice of refresh; a OnePlus 10T on Android 15 kept
+// 120 Hz with the window's preferred display mode at 60), again whenever the surface is a new one (after a pause).
+void App::thermal_vote_surface() {
+    if (!thermal_on_ || !thermal_settings_.display || !window_) return;
+    void* surface = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), "SDL.window.android.window", nullptr);
+    const float hz = thermal_.current().display_hz;
+    const float vote = thermal_.step() == 0 ? 0.0f : hz; // (the fastest: no vote, as before)
+    if (!surface || (surface == thermal_surface_ && vote == thermal_surface_hz_)) return;
+    const bool ok = gt3r::platform::vote_surface_frame_rate(surface, vote);
+    if (surface != thermal_surface_ || ok != thermal_surface_ok_) LOG_INFO("Thermal: the surface's frame rate vote %.0f: %s", double(vote), ok ? "taken" : "refused or not offered");
+    thermal_surface_ = surface, thermal_surface_hz_ = vote, thermal_surface_ok_ = ok;
 }
 
 void App::thermal_end_race(double now) {
@@ -146,6 +192,7 @@ void App::thermal_frame(double wall_ms, bool judged) {
     if (now >= thermal_poll_s_) {
         thermal_poll_s_ = now + kPollS;
         thermal_.thermal(now, thermal_monitor_.headroom(kForecastS), thermal_monitor_.status());
+        thermal_vote_surface(); // (a new surface after a pause has no vote)
     }
     gt3r::render::ThermalGovernor::Change c;
     if (thermal_.take_change(c)) {
@@ -155,6 +202,7 @@ void App::thermal_frame(double wall_ms, bool judged) {
                  gt3r::render::describe(thermal_.ladder()[c.to]).c_str(), c.why.c_str(), fps, double(thermal_.headroom()), thermal_.status(),
                  gt3r::platform::thermal_status_word(thermal_.status()), fps_shown_, gpu_ ? int(std::lround(gpu_->render_scale() * 100)) : 0);
         thermal_apply();
+        save_state(thermal_.current());
     }
     if (now >= thermal_trace_s_) {
         thermal_trace_s_ = now + kTraceS;

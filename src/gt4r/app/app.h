@@ -339,6 +339,7 @@ private:
     void thermal_frame(double wall_ms, bool judged); // every frame, after the dynamic resolution
     void thermal_apply();                          // the step now: the frame limit, the display's refresh, the 3D resolution's top
     void thermal_end_race(double now_s);           // a race's statistics in the log
+    void thermal_vote_surface();                   // the step's rate voted on the window's surface (Android)
     // A finger going down (SDL's own event or the mouse it makes of it) that the top screen takes over the on-screen controls
     // (Screen::takes_touch).
     bool screen_takes_touch(const SDL_Event& local) const;
@@ -390,6 +391,9 @@ private:
     int thermal_game_mode_ = -1;
     double thermal_poll_s_ = 0, thermal_trace_s_ = 0;
     float thermal_hz_asked_ = -1; // (the display refresh last asked for)
+    void* thermal_surface_ = nullptr; // (the surface last voted on, its vote, whether it was taken)
+    float thermal_surface_hz_ = -1;
+    bool thermal_surface_ok_ = false;
     std::unique_ptr<gt3r::render::GammaPass> gamma_pass_;
     bool gamma_frame_ = false;
     int fps_frames_ = 0;

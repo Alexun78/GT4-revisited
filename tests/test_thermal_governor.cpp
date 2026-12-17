@@ -254,3 +254,36 @@ TEST(thermal_settings_words) {
     const ThermalSettings t = ThermalSettings::load(gt3r::IniDocument::parse("[video]\nthermal_display = off\nthermal_warm = 0.75\nthermal_cool = x\n"), true);
     CHECK(!t.display && t.warm && close_to(*t.warm, 0.75f) && !t.cool && !t.hot);
 }
+
+TEST(thermal_governor_lowest_rate_not_kept_lowers_the_resolution) {
+    // 55 fps under the 60 limit (the 10T warm, the dynamic resolution holding frames 10% over its target): after two
+    // windows a resolution step down, that step blocked for 2 minutes; 58 fps (over 95%) is kept.
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 3); // 60 fps at 85%
+    double t = run(g, 0, 4, 55, 0.7f, 1);
+    CHECK(g.step() == 3);
+    t = run(g, t, 4, 55, 0.7f, 1);
+    CHECK(g.step() == 4);
+    ThermalGovernor::Change c;
+    CHECK(g.take_change(c) && c.why == "slow" && c.from == 3 && c.to == 4);
+    t = run(g, t, 30, 58, 0.7f, 1);
+    CHECK(g.step() == 4);
+    // Cool and fast again: back up only after the block.
+    t = run(g, t, 70, 60, 0.4f, 0);
+    CHECK(g.step() == 4);
+    t = run(g, t, 60, 60, 0.4f, 0);
+    CHECK(g.step() == 3);
+    // The bottom: stays.
+    ThermalGovernor b;
+    b.reset(phone_ladder(), 5);
+    run(b, 0, 30, 50, 0.7f, 1);
+    CHECK(b.step() == 5);
+}
+
+TEST(thermal_governor_nearest_step) {
+    const std::vector<ThermalStep> l = phone_ladder();
+    CHECK(ThermalGovernor::nearest(l, {60, 0, 0.72f}) == 4);
+    CHECK(ThermalGovernor::nearest(l, {60, 0, 0}) == 2);
+    CHECK(ThermalGovernor::nearest(l, {90, 0, 0}) == 1);
+    CHECK(ThermalGovernor::nearest(l, {60, 0, 0.5f}) == 5);
+}
