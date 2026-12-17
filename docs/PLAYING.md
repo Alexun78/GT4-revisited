@@ -235,7 +235,10 @@ hdr_peak_nits = 0        ; 0: the display's peak | 80 .. 10000
 hdr_ui_nits = 0          ; 0: the display's SDR white | 80 .. 10000
 msaa = 4                 ; 1 | 2 | 4 | 8
 anisotropy = 4           ; 1 | 2 | 4 | 8 | 16
-texture_compression = off ; on: large textures without transparency (mod cars, texture packs) in a quarter of the video memory
+texture_compression = off ; on: textures without transparency in a quarter of the video memory and of its reads: on phones
+                         ;   and tablets the disc's own too and a texture pack's pictures with their transparency (ASTC,
+                         ;   from 64 x 64; encoded at the first load, then kept in texture_cache/ beside config.ini: an HD
+                         ;   pack's course and cars, about 9 s the first time), elsewhere large ones (mod cars, texture packs)
                          ;   (tried on the GPU first: one that draws them wrong keeps them uncompressed)
 render_scale = auto      ; auto | 0.5 .. 4.0
 dynamic_resolution = off ; on | off

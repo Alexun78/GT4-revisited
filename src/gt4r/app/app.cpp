@@ -305,6 +305,7 @@ bool App::init(int argc, char** argv) {
     // render/vulkan_driver.h; docs/PLAYING.md "Custom GPU drivers")
     gpu.gpu_driver = config_.get("video", "gpu_driver").value_or("system");
     gpu.gpu_driver_dir = user_data_dir() + "drivers/";
+    gpu.texture_cache = user_data_dir() + "texture_cache/"; // ([video] texture_compression's ASTC textures, render/block_cache.h)
     gpu.angle = video_.gpu != settings::Gpu::GlesDriver;
     // A stencil for the cars' reflections per pixel (CarVisual::Options::frame_alpha), where the setting asks for it
     gpu.stencil = gt3r::render::wants_per_pixel(video_.car_reflections, gt3r::platform::is_mobile());

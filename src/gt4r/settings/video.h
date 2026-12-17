@@ -15,7 +15,7 @@
 //   fps_resolution = off     ; on: with show_fps, the 3D resolution now beside them (Developer tools)
 //   msaa = 4                 ; 1 | 2 | 4 | 8 (phones and tablets: 2)
 //   anisotropy = 4           ; 1 | 2 | 4 | 8 | 16
-//   texture_compression = off ; on: GPU block-compress large (>= 512x512) static model textures (BC7 / ASTC 4x4 / BC3)
+//   texture_compression = off ; on: GPU block-compress opaque model textures (ASTC 4x4 from 64x64 / BC7 / BC3 from 512x512)
 //   render_scale = auto      ; auto | 0.5 .. 4.0, the 3D views' size beside the screen's
 //   dynamic_resolution = off ; on: lowered to keep the frame rate (phones and tablets: on)
 //   smoke_picture = auto     ; auto (phones and tablets: smaller) | full | smaller (Tire smoke quality): the tire smoke on the
