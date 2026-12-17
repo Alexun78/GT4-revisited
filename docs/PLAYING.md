@@ -783,6 +783,26 @@ driver, or NVIDIA's files (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`, 
 `gt4r.exe` (Frame generation also needs `sl.dlss_g.dll`, `nvngx_dlssg.dll`, `sl.reflex.dll`, `sl.pcl.dll` and
 `NvLowLatencyVk.dll`). The game then keeps its own. Details, measurements and NVIDIA's license: the engine's `docs/dev/DLSS.md`.
 
+## AMD FSR
+
+Builds made with `GT3R_FSR` (Windows) can rebuild the 3D picture with AMD FidelityFX Super Resolution 3.1 (FSR 3.1.4,
+on any graphics card with Vulkan), in the place of the game's own temporal anti-aliasing and upscaling, as NVIDIA DLSS
+above. Settings > Display, with **Lighting & shading** at Full:
+
+| Setting | `config.ini [video]` | Choices |
+|---|---|---|
+| **Upscaler** | `upscaler` | Built-in (`temporal`, the default), NVIDIA DLSS (`dlss`), AMD FSR (`fsr`) |
+| **Upscaling** | `upscaling` | Off (with AMD FSR: native anti-aliasing, the picture at its own size), Quality (67%), Balanced (59%), Performance (50%), Ultra Performance (33%) |
+
+AMD FSR is offered when `amd_fidelityfx_vk.dll` lies next to `gt4r.exe` and the game runs on Vulkan. Compared with the
+built-in upscaler at the same setting it costs 2 to 3 ms more a frame at 3840 x 2160 on a mid-range card, shimmers less
+when the car stands still and keeps edges smoother at Performance in motion, but is softer (small writing on boards):
+the built-in upscaler stays the default. `GT3R_FSR_SHARPNESS=0.5` (an environment variable) adds AMD's own sharpening.
+
+FSR comes from AMD's FidelityFX SDK, Copyright (c) 2024 Advanced Micro Devices, Inc., under the MIT license, whose text
+ships beside the game as `amd_fidelityfx.license.txt`. Details and measurements: the engine's
+`docs/dev/MODERN_RENDERING.md`.
+
 ## Known problems
 
 The ones a player meets first:

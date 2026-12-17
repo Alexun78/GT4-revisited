@@ -196,6 +196,16 @@ TEST(replay_effect_settings) {
     CHECK(race::ReplayEffectSettings::load(d).rt_mode() == 0);
     d.set("video", "lighting_shading", "full");
     d.set("video", "ray_tracing", "off");
+    // AMD FSR: upscaler = fsr at upscaling's mode (off: native AA), not DLSS.
+    d.set("video", "upscaler", "FSR");
+    d.set("video", "upscaling", "performance");
+    const race::ReplayEffectSettings fsr = race::ReplayEffectSettings::load(d);
+    CHECK(fsr.fsr.on && fsr.fsr.mode == gt3r::render::fsr::Mode::Performance && !fsr.dlss.on);
+    CHECK(race::describe(fsr).find("upscaler fsr, upscaling performance") != std::string::npos);
+    d.set("video", "upscaling", "off");
+    CHECK(race::ReplayEffectSettings::load(d).fsr.mode == gt3r::render::fsr::Mode::NativeAa);
+    d.set("video", "upscaler", "temporal");
+    CHECK(!race::ReplayEffectSettings::load(d).fsr.on);
 
     d.set("video", "replay_trail", "trail");
     const race::ReplayEffectSettings classic_trail = race::ReplayEffectSettings::load(d);
