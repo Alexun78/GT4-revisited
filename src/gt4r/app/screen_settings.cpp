@@ -740,15 +740,16 @@ private:
     // The race reads these from the config as it starts and as its pause closes (race/replay_effects.h). `otherwise`:
     // the value while the config has none of `options`.
     // Picture quality (settings/auto_quality.h): the rows below it set together, as a preset for the device. Automatic: the
-    // preset measured and chosen for this GPU (at the first start, and again when chosen here); Low and Medium the original
-    // game's lighting, High and Ultra the engine's (on Vulkan and Metal). Another mix reads Custom.
+    // preset measured and chosen for this GPU (at the first start, and again when chosen here); Lite, Low and Medium the
+    // original game's lighting (Lite: for modest devices, lighter from the next start), High and Ultra the engine's (on
+    // Vulkan and Metal). Another mix reads Custom.
     template <class Video, class Set>
     void picture_quality(App& app, const Video&, Set) {
         using settings::QualityTier;
         App* a = &app;
         const settings::DeviceFacts d = app.device_facts(false);
         const QualityTier automatic = app.automatic_tier();
-        std::vector<QualityTier> tiers = {QualityTier::Low, QualityTier::Medium};
+        std::vector<QualityTier> tiers = {QualityTier::Lite, QualityTier::Low, QualityTier::Medium};
         if (d.cinema) tiers.push_back(QualityTier::High), tiers.push_back(QualityTier::Ultra);
         std::vector<std::string> names = {std::string("Automatic (") + settings::tier_name(automatic) + ")"};
         for (QualityTier t : tiers) names.push_back(settings::tier_name(t));

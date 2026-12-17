@@ -311,6 +311,8 @@ bool App::init(int argc, char** argv) {
     gpu.stencil = gt3r::render::wants_per_pixel(video_.car_reflections, gt3r::platform::is_mobile());
     // HDR output ([video] hdr, at the start)
     gpu.hdr_output = video_.hdr, gpu.hdr_peak_nits = video_.hdr_peak_nits, gpu.hdr_ui_nits = video_.hdr_ui_nits;
+    // Picture quality Lite (settings/auto_quality.h): nothing of the engine's lighting made at the start
+    gpu.gbuffer_shaders = !settings::lite_profile(config_);
     bool use_gpu = video_.gpu != settings::Gpu::Off;
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]) == "--no-gpu") use_gpu = false;

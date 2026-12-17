@@ -179,7 +179,7 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   more work each frame); showroom wheels in races (cars up close get the detailed rims and tires of the car menus; off: the race
   wheels, flat rims with painted spokes; on except on phones and tablets); the 3D renderer.
   *Picture quality* sets the rows below it together, as a preset (below, "Picture quality for your device"): Automatic
-  (the default: the preset chosen for this device, named in brackets), Low, Medium, High or Ultra (High and Ultra need
+  (the default: the preset chosen for this device, named in brackets), Lite, Low, Medium, High or Ultra (High and Ultra need
   Vulkan or Metal); any other mix reads Custom. *Lighting & shading*:
   Original, HDR & bloom, or Full (lights, materials, car shadows, ambient occlusion, indirect light, motion blur). With
   Full: *Ray tracing* (Off, Shadows only, Standard, Full); *Motion blur* (Off, Light, the default, or Full: how far the
@@ -794,20 +794,21 @@ plays well at once on anything from a small phone to a gaming PC, with nothing t
 
 | Preset | What it sets |
 |---|---|
+| **Lite** | For modest phones, tablets and computers: Low, and no anisotropic filtering, the menus' cars at the console's 640x448, the textures block-compressed where the GPU draws it right (ASTC on phones: a quarter of their memory), and nothing of the engine's lighting made at the start (less memory, a quicker start; turning Full lighting on still works, a little slower until the next start) |
 | **Low** | The original lighting, the 3D resolution automatic and lowered when the GPU is too slow, no MSAA, about 60 frames a second, reduced tire smoke and menu car reflections, the race wheels |
 | **Medium** | The original lighting, MSAA and anisotropic filtering for the device (2x and 4x on phones and tablets, 4x and 16x on computers), dynamic resolution |
 | **High** | Full lighting, temporal anti-aliasing and the built-in upscaling at Performance (50%), volumetric spray, more car detail while the frame rate holds, dynamic resolution |
 | **Ultra** | Full lighting at the full size, ray tracing (Standard) on a GPU with ray tracing hardware, every car's nearest model, the draw distance unlimited |
 
-How it chooses: the measured bandwidth points to a preset (under 8 GB/s Low, under 25 Medium, under 120 High, above that
-Ultra), held within what the GPU's name allows, so that one odd measure cannot go far wrong: a Mali-G57 MC2 or an Adreno
-610 is Low, a Mali-G615 MC2 Low or Medium, an Adreno 730 Medium or High, an Adreno 740 or 8xx High, an Intel UHD or
+How it chooses: the measured bandwidth points to a preset (under 4 GB/s Lite, under 8 Low, under 25 Medium, under 120 High, above that
+Ultra), held within what the GPU's name allows, so that one odd measure cannot go far wrong: a Mali-G57 or G52 MC2, an Adreno
+610, a PowerVR or an Intel HD Graphics is Lite, a Mali-G615 MC2 Low or Medium, an Adreno 730 Medium or High, an Adreno 740 or 8xx High, an Intel UHD or
 Iris Xe at most Medium, an RTX at least High. Phones and tablets go no higher than High (they would only heat up and
-slow down; the thermal governor keeps the frame rate even), Medium at most with 4 processor cores or 4 GB of memory,
-Low with 2 cores or 3 GB of memory or less (a 2 GB phone included); under 4 GB the textures are block-compressed too
-(ASTC on phones, where the GPU draws it right: a quarter of their memory), and nothing of the lighting passes is built
-while the preset leaves them off. Texture packs are only ever the ones you install. Without Vulkan or Metal (OpenGL
-ES), no higher than Medium. Where the measure cannot run the name's guess is
+slow down; the thermal governor keeps the frame rate even), Medium at most with 4 processor cores or 5 GB of memory or
+less, Lite with 2 cores or under 4 GB of memory (2, 3 and 4 GB phones, which report a little less: the textures are
+then block-compressed whatever the preset). The lighting passes' pipelines are only ever built while a setting uses
+them, and texture packs are only ever the ones you install. Without Vulkan or Metal (OpenGL ES), no higher than
+Medium. Where the measure cannot run the name's guess is
 taken. The log says what was measured and chosen (`Picture quality: ...`).
 
 It chooses at a first start only (no display setting in `config.ini` yet), and never writes over a setting you changed
@@ -817,7 +818,7 @@ is yours to change (the preset then reads Custom). In `config.ini`:
 
 ```ini
 [video]
-picture_quality = auto   ; auto | low | medium | high | ultra | custom
+picture_quality = auto   ; auto | lite | low | medium | high | ultra | custom
 [picture_auto]           ; what the automatic choice wrote into [video], and what it chose from
 tier = high
 gbps = 41.2

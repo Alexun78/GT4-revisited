@@ -113,8 +113,12 @@ settings::DeviceFacts App::device_facts(bool measure) {
     d.cpu_cores = SDL_GetNumLogicalCPUCores();
     d.ram_mb = SDL_GetSystemRAM(); // (Android: the kernel's MemTotal, as ActivityManager's totalMem)
     d.texture_compression = gpu_ && gpu_->texture_compression_supported();
-    // (GT4R_AUTO_QUALITY_GPU=<name>: a GPU's name to choose for, for checks)
-    if (const char* name = SDL_getenv("GT4R_AUTO_QUALITY_GPU"); name && *name) d.gpu = name;
+    // (GT4R_AUTO_QUALITY_GPU=<name>: a GPU's name to choose for, for checks; "phone:<name>" a phone's; GT4R_AUTO_QUALITY_RAM=<MB>)
+    if (const char* name = SDL_getenv("GT4R_AUTO_QUALITY_GPU"); name && *name) {
+        d.gpu = name;
+        if (d.gpu.rfind("phone:", 0) == 0) d.gpu.erase(0, 6), d.mobile = true;
+    }
+    if (const char* ram = SDL_getenv("GT4R_AUTO_QUALITY_RAM"); ram && std::atoi(ram) > 0) d.ram_mb = std::atoi(ram);
     if (measure) {
         const Uint64 t0 = SDL_GetTicksNS();
         d.gbps = measure_gpu_bandwidth();
@@ -153,6 +157,7 @@ void App::auto_quality_start() {
     gpu_->set_msaa(video_.msaa);
     gpu_->set_anisotropy(video_.anisotropy);
     if (video_.texture_compression) gpu_->set_texture_compression(true);
+    if (settings::lite_profile(config_)) gpu_->release_gbuffer_shaders(); // (Lite: as the next starts make it)
 }
 
 void App::choose_picture_quality(std::optional<settings::QualityTier> tier) {

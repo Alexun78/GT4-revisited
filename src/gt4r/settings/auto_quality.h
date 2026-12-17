@@ -1,11 +1,11 @@
 #pragma once
 
-// Picture quality chosen for the device ([video] picture_quality, the Display page's Picture quality row): four presets, Low,
-// Medium, High and Ultra, and Automatic, the one this device is given at the first start (and again when the row is set to
+// Picture quality chosen for the device ([video] picture_quality, the Display page's Picture quality row): five presets, Lite,
+// Low, Medium, High and Ultra, and Automatic, the one this device is given at the first start (and again when the row is set to
 // it). Pure (no window, no GPU): the app measures the GPU and gathers the facts (app/app_quality.cpp), this chooses.
 //
 //   [video]
-//   picture_quality = auto   ; auto | low | medium | high | ultra | custom. At a first start (no [video] setting yet) the
+//   picture_quality = auto   ; auto | lite | low | medium | high | ultra | custom. At a first start (no [video] setting yet) the
 //                            ; automatic preset is chosen and written, then auto.
 //   [picture_auto]           ; what the automatic choice wrote into [video], key by key, and what it chose from: a [video]
 //   tier = high              ; key that differs from what is written here is the player's own and is never written over by
@@ -13,6 +13,10 @@
 //   gpu = Adreno (TM) 730
 //
 // The presets (preset_words):
+//   Lite:   for modest devices (an entry-level GPU, under 4 GB of memory): Low, and no anisotropic filtering, the menus'
+//           cars at the console's 640x448, the textures block-compressed where the GPU can (a quarter of their memory),
+//           and nothing of the engine's lighting made at the start (GpuOptions::gbuffer_shaders: the app reads it as
+//           it starts).
 //   Low:    the original lighting, the 3D resolution automatic and dynamic, no MSAA, about 60 frames a second, the
 //           tire smoke and menu car reflections reduced.
 //   Medium: the original lighting, MSAA and anisotropic filtering for the device (2x and 4x on phones, 4x and 16x on
@@ -23,10 +27,9 @@
 //           nearest model, the course drawn without a distance limit.
 //
 // The choice (choose_tier): a short measure of the GPU's memory bandwidth (GB/s, the app's blit test), held within the range
-// its name gives (tier_range: a Mali-G57 MC2 is Low whatever it measures, an RTX at least High), lowered for few processor
-// cores or little memory; without the measure, the name's own guess. Little memory (under 4 GB, low_memory): the preset
-// also turns on the textures' block compression where the GPU has it (a quarter of their memory). Phones and tablets go no higher than High
-// (their heat); without the lighting passes (OpenGL ES) no higher than Medium.
+// its name gives (tier_range: a Mali-G57 MC2 is Lite whatever it measures, an RTX at least High), lowered for few processor
+// cores or little memory (under 4 GB: Lite); without the measure, the name's own guess. Phones and tablets go no higher
+// than High (their heat); without the lighting passes (OpenGL ES) no higher than Medium.
 
 #include <optional>
 #include <string>
@@ -40,9 +43,9 @@ class IniDocument;
 
 namespace gt4r::settings {
 
-enum class QualityTier { Low, Medium, High, Ultra };
-const char* tier_word(QualityTier t); // "low" ... "ultra" (config.ini)
-const char* tier_name(QualityTier t); // "Low" ... "Ultra" (the page)
+enum class QualityTier { Lite, Low, Medium, High, Ultra };
+const char* tier_word(QualityTier t); // "lite" ... "ultra" (config.ini)
+const char* tier_name(QualityTier t); // "Lite" ... "Ultra" (the page)
 std::optional<QualityTier> parse_tier(std::string_view word);
 
 // What the choice and the presets depend on.
@@ -64,7 +67,7 @@ struct TierRange {
 };
 TierRange tier_range(std::string_view gpu, bool mobile);
 
-// The tier a measured bandwidth points to: under 8 GB/s Low, under 25 Medium, under 120 High, above that Ultra.
+// The tier a measured bandwidth points to: under 4 GB/s Lite, under 8 Low, under 25 Medium, under 120 High, above that Ultra.
 QualityTier tier_by_bandwidth(float gbps);
 
 struct TierChoice {
@@ -73,7 +76,7 @@ struct TierChoice {
 };
 TierChoice choose_tier(const DeviceFacts& d);
 
-// Under 4 GB of system memory (a 2 GB or 3 GB phone): Low at most on a phone, and textures compressed.
+// Under 4 GB of system memory (a 2, 3 or 4 GB phone, which reports a little less): Lite, the textures compressed.
 bool low_memory(const DeviceFacts& d);
 
 // A preset as [video] words, key by key.
@@ -100,6 +103,8 @@ QualityWords bring_needed(gt3r::IniDocument& c, const std::string& key, const st
 // version keeps the look it had: its player chooses Automatic on the page.)
 bool automatic_due(const gt3r::IniDocument& c);
 // The configured choice: "auto", a tier's word, or "custom".
+// Lite in use (chosen, or Automatic chosen as Lite): the start makes nothing of the engine's lighting passes.
+bool lite_profile(const gt3r::IniDocument& c);
 std::string picture_quality(const gt3r::IniDocument& c);
 
 } // namespace gt4r::settings

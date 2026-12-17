@@ -35,8 +35,9 @@ std::string video(const gt3r::IniDocument& c, const char* key) { return c.get("v
 } // namespace
 
 TEST(auto_quality_names) {
-    CHECK(tier_range("Mali-G57 MC2", true).high == QualityTier::Low);
-    CHECK(tier_range("Mali-G57", true).guess == QualityTier::Low);
+    CHECK(tier_range("Mali-G57 MC2", true).high == QualityTier::Lite);
+    CHECK(tier_range("Mali-G52 MC2", true).high == QualityTier::Lite);
+    CHECK(tier_range("Mali-G57", true).guess == QualityTier::Lite);
     CHECK(tier_range("Mali-G72 MP3", true).high == QualityTier::Low); // (a G7x under 4 cores)
     const TierRange g615 = tier_range("Mali-G615 MC2", true);
     CHECK(g615.low == QualityTier::Low && g615.guess == QualityTier::Medium && g615.high == QualityTier::Medium);
@@ -45,33 +46,35 @@ TEST(auto_quality_names) {
     const TierRange a730 = tier_range("Adreno (TM) 730", true);
     CHECK(a730.low == QualityTier::Medium && a730.guess == QualityTier::High && a730.high == QualityTier::High);
     CHECK(tier_range("Adreno (TM) 840", true).low == QualityTier::High);
-    CHECK(tier_range("Adreno (TM) 610", true).high == QualityTier::Low);
-    CHECK(tier_range("Adreno (TM) 506", true).high == QualityTier::Low);
+    CHECK(tier_range("Adreno (TM) 610", true).guess == QualityTier::Lite);
+    CHECK(tier_range("Adreno (TM) 506", true).guess == QualityTier::Lite);
     CHECK(tier_range("Adreno (TM) 619", true).high == QualityTier::Medium);
-    CHECK(tier_range("PowerVR Rogue GE8320", true).guess == QualityTier::Low);
+    CHECK(tier_range("PowerVR Rogue GE8320", true).guess == QualityTier::Lite);
+    CHECK(tier_range("Intel(R) HD Graphics 4600", false).guess == QualityTier::Lite);
     CHECK(tier_range("NVIDIA GeForce RTX 4070", false).low == QualityTier::High);
     CHECK(tier_range("NVIDIA GeForce RTX 4070", false).guess == QualityTier::Ultra);
     CHECK(tier_range("Intel(R) UHD Graphics 620", false).high == QualityTier::Medium);
     CHECK(tier_range("Intel(R) Iris(R) Xe Graphics", false).high == QualityTier::Medium);
     CHECK(tier_range("AMD Radeon RX 7800 XT", false).low == QualityTier::High);
     CHECK(tier_range("AMD Radeon(TM) Graphics", false).guess == QualityTier::Medium);
-    CHECK(tier_range("llvmpipe (LLVM 15.0.7, 256 bits)", false).high == QualityTier::Low);
+    CHECK(tier_range("llvmpipe (LLVM 15.0.7, 256 bits)", false).high == QualityTier::Lite);
     CHECK(tier_range("Some new GPU", false).guess == QualityTier::High);
     CHECK(tier_range("Some new GPU", true).guess == QualityTier::Medium);
 }
 
 TEST(auto_quality_bandwidth) {
-    CHECK(tier_by_bandwidth(4) == QualityTier::Low);
+    CHECK(tier_by_bandwidth(2) == QualityTier::Lite);
+    CHECK(tier_by_bandwidth(6) == QualityTier::Low);
     CHECK(tier_by_bandwidth(12) == QualityTier::Medium);
     CHECK(tier_by_bandwidth(40) == QualityTier::High);
     CHECK(tier_by_bandwidth(400) == QualityTier::Ultra);
 }
 
 TEST(auto_quality_choice) {
-    // The devices at hand: a Motorola's Mali-G57 MC2 Low whatever it measures, a Lenovo's Mali-G615 MC2 Medium, a OnePlus 10T's
+    // The devices at hand: a Motorola's Mali-G57 MC2 Lite whatever it measures, a Lenovo's Mali-G615 MC2 Medium, a OnePlus 10T's
     // Adreno 730 and a Pad's Adreno 840 High (phones and tablets: never Ultra), an RTX Ultra.
-    CHECK(choose_tier(phone("Mali-G57 MC2", 60)).tier == QualityTier::Low);
-    CHECK(choose_tier(phone("Mali-G57 MC2")).tier == QualityTier::Low);
+    CHECK(choose_tier(phone("Mali-G57 MC2", 60)).tier == QualityTier::Lite);
+    CHECK(choose_tier(phone("Mali-G57 MC2")).tier == QualityTier::Lite);
     CHECK(choose_tier(phone("Mali-G615 MC2", 14)).tier == QualityTier::Medium);
     CHECK(choose_tier(phone("Mali-G615 MC2", 5)).tier == QualityTier::Low);
     CHECK(choose_tier(phone("Adreno (TM) 730", 38)).tier == QualityTier::High);
@@ -87,23 +90,27 @@ TEST(auto_quality_choice) {
     // The caps: few cores or little memory on a phone, no lighting passes (OpenGL ES).
     DeviceFacts two = phone("Some new GPU", 100);
     two.cpu_cores = 2;
-    CHECK(choose_tier(two).tier == QualityTier::Low);
+    CHECK(choose_tier(two).tier == QualityTier::Lite);
     two.cpu_cores = 4;
     CHECK(choose_tier(two).tier == QualityTier::Medium);
-    // Memory: a 2 GB phone (sxdot's Motorola: Mali-G57 MC2, 8 cores, 1.8 GB reported) and a 3 GB one Low, a 4 GB one Medium.
+    // Memory: under 4 GB (sxdot's Motorola: Mali-G57 MC2, 8 cores, 2 GB, 1.8 reported; a 4 GB phone reports about 3.6) Lite,
+    // up to 5 GB Medium at most.
     DeviceFacts small = phone("Adreno (TM) 730", 40);
-    small.ram_mb = 3700;
+    small.ram_mb = 4600;
     CHECK(choose_tier(small).tier == QualityTier::Medium);
-    small.ram_mb = 2800;
-    CHECK(choose_tier(small).tier == QualityTier::Low);
+    small.ram_mb = 3700;
+    CHECK(choose_tier(small).tier == QualityTier::Lite);
     small.ram_mb = 1850;
-    CHECK(choose_tier(small).tier == QualityTier::Low);
+    CHECK(choose_tier(small).tier == QualityTier::Lite);
     DeviceFacts moto = phone("Mali-G57 MC2", 6);
     moto.ram_mb = 1850, moto.texture_compression = true;
-    CHECK(choose_tier(moto).tier == QualityTier::Low && low_memory(moto));
-    CHECK(word(preset_words(QualityTier::Low, moto), "texture_compression") == "on");
+    CHECK(choose_tier(moto).tier == QualityTier::Lite && low_memory(moto));
+    const QualityWords lite = preset_words(QualityTier::Lite, moto);
+    CHECK(word(lite, "texture_compression") == "on" && word(lite, "lighting_shading") == "original" && word(lite, "msaa") == "1");
+    CHECK(word(lite, "dynamic_resolution") == "on" && word(lite, "limit_60fps") == "on" && word(lite, "menu_models") == "console");
+    CHECK(word(preset_words(QualityTier::Low, moto), "texture_compression") == "on"); // (under 4 GB, any preset)
     moto.texture_compression = false; // (no block format the GPU draws right)
-    CHECK(word(preset_words(QualityTier::Low, moto), "texture_compression").empty());
+    CHECK(word(preset_words(QualityTier::Lite, moto), "texture_compression").empty());
     CHECK(word(preset_words(QualityTier::Low, phone("Mali-G57 MC2")), "texture_compression").empty()); // (8 GB)
     DeviceFacts gles = computer("NVIDIA GeForce RTX 3060", 300);
     gles.cinema = false;
@@ -208,4 +215,20 @@ TEST(auto_quality_needed_settings) {
     g.set("video", "frame_generation", "on");
     bring_needed(g, "frame_generation", "on", false);
     CHECK(video(g, "upscaler") == "(none)");
+}
+
+TEST(auto_quality_lite_profile) {
+    gt3r::IniDocument c;
+    CHECK(!lite_profile(c));
+    c.set("video", "picture_quality", "lite");
+    CHECK(lite_profile(c));
+    c.set("video", "lighting_shading", "full"); // (Full turned on since: the lighting's shaders made again)
+    CHECK(!lite_profile(c));
+    gt3r::IniDocument a;
+    a.set("video", "picture_quality", "auto");
+    a.set("picture_auto", "tier", "lite");
+    CHECK(lite_profile(a));
+    a.set("picture_auto", "tier", "low");
+    CHECK(!lite_profile(a));
+    CHECK(parse_tier("Lite") == QualityTier::Lite && std::string(tier_name(QualityTier::Lite)) == "Lite");
 }
