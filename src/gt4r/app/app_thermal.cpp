@@ -95,7 +95,7 @@ void App::thermal_start() {
     if (thermal_settings_.cool) t.cool = *thermal_settings_.cool;
     const std::vector<float> rates = thermal_settings_.display ? gt3r::platform::display_refresh_rates() : std::vector<float>{};
     const bool battery = thermal_game_mode_ == 3; // (the player's choice in the system's game settings: 60 at the most)
-    const std::vector<float> scales = gt3r::render::thermal_scales(dynamic_on_ ? dynamic_.max_scale() : 0, gt3r::render::DynamicScale::kMin, dynamic_on_);
+    const std::vector<float> scales = gt3r::render::thermal_scales(thermal_top_scale(), gt3r::render::DynamicScale::kMin, gpu_ != nullptr);
     std::vector<gt3r::render::ThermalStep> ladder = gt3r::render::thermal_ladder(rates, float(refresh_rate()), video_.limit_60fps || battery, scales);
     double age = 0;
     const std::optional<gt3r::render::ThermalStep> kept = load_state(age);
@@ -114,10 +114,19 @@ void App::thermal_start() {
     thermal_apply();
 }
 
+// The 3D resolution the steps start from: the dynamic resolution's top, else the setting's (render_scale, or automatic).
+float App::thermal_top_scale() const {
+    if (!gpu_) return 0;
+    if (dynamic_on_) return dynamic_.max_scale();
+    int pw = 0, ph = 0;
+    SDL_GetWindowSizeInPixels(window_, &pw, &ph);
+    return video_.render_scale ? *video_.render_scale : gt3r::platform::auto_render_scale(pw, ph, gt3r::platform::is_mobile());
+}
+
 void App::thermal_relabel() {
     if (!thermal_on_) return;
     const std::vector<float> rates = thermal_settings_.display ? gt3r::platform::display_refresh_rates() : std::vector<float>{};
-    const std::vector<float> scales = gt3r::render::thermal_scales(dynamic_on_ ? dynamic_.max_scale() : 0, gt3r::render::DynamicScale::kMin, dynamic_on_);
+    const std::vector<float> scales = gt3r::render::thermal_scales(thermal_top_scale(), gt3r::render::DynamicScale::kMin, gpu_ != nullptr);
     std::vector<gt3r::render::ThermalStep> ladder =
         gt3r::render::thermal_ladder(rates, float(refresh_rate()), video_.limit_60fps || thermal_game_mode_ == 3, scales);
     if (ladder == thermal_.ladder()) {
@@ -147,12 +156,21 @@ void App::thermal_apply() {
             else SDL_ResetHint(SDL_HINT_MAIN_CALLBACK_RATE);
         }
     }
-    // The dynamic resolution's top.
+    // The dynamic resolution's top; without dynamic resolution, the 3D resolution itself (the setting's at the first steps),
+    // its targets sized once for the setting's.
     if (dynamic_on_ && gpu_) {
         dynamic_.set_limit(s.scale);
         if (dynamic_.scale() != gpu_->render_scale()) {
             LOG_INFO("Dynamic resolution: %d %% (thermal)", int(std::lround(dynamic_.scale() * 100)));
             gpu_->set_render_scale(dynamic_.scale());
+        }
+    } else if (gpu_) {
+        const float top = thermal_top_scale();
+        const float to = s.scale > 0 ? std::min(s.scale, top) : top;
+        gpu_->set_render_ceiling(top);
+        if (to != gpu_->render_scale()) {
+            LOG_INFO("3D resolution: %d %% (thermal)", int(std::lround(to * 100)));
+            gpu_->set_render_scale(to);
         }
     }
 }
