@@ -106,5 +106,10 @@ bool automatic_due(const gt3r::IniDocument& c);
 // Lite in use (chosen, or Automatic chosen as Lite): the start makes nothing of the engine's lighting passes.
 bool lite_profile(const gt3r::IniDocument& c);
 std::string picture_quality(const gt3r::IniDocument& c);
+// [video] spatial_upscaler = auto | on | off: a 3D picture drawn smaller than the screen (the 3D resolution under 100%, the
+// dynamic resolution) enlarged with sharper edges than the bilinear filter (the engine's GpuContext::spatial_upscale, in the
+// composite: no pass of its own, no history). Automatic: on with Lite and Low (chosen, or Automatic chosen as either; Custom
+// as the automatic choice was), where the picture is often small and nothing else rebuilds it; off with the others.
+bool spatial_upscaling(const gt3r::IniDocument& c);
 
 } // namespace gt4r::settings

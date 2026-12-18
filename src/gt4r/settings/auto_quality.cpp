@@ -318,6 +318,14 @@ bool lite_profile(const gt3r::IniDocument& c) {
     return lite && norm(c.get(kVideo, "lighting_shading").value_or("original")) == "original"; // (Full turned on since: made)
 }
 
+bool spatial_upscaling(const gt3r::IniDocument& c) {
+    const std::string w = norm(c.get(kVideo, "spatial_upscaler").value_or("auto"));
+    if (w == "on" || w == "off") return w == "on";
+    const std::string q = picture_quality(c);
+    const std::optional<QualityTier> t = parse_tier(q == "auto" || q == "custom" ? norm(c.get(kAuto, "tier").value_or("")) : q);
+    return t && *t <= QualityTier::Low;
+}
+
 std::string picture_quality(const gt3r::IniDocument& c) {
     const std::string w = norm(c.get(kVideo, "picture_quality").value_or("auto"));
     if (w == "auto" || w == "custom" || parse_tier(w)) return w;

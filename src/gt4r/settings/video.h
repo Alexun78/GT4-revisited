@@ -18,6 +18,8 @@
 //   texture_compression = off ; on: GPU block-compress opaque model textures (ASTC 4x4 from 64x64 / BC7 / BC3 from 512x512)
 //   render_scale = auto      ; auto | 0.5 .. 4.0, the 3D views' size beside the screen's
 //   dynamic_resolution = off ; on: lowered to keep the frame rate (phones and tablets: on)
+//   spatial_upscaler = auto  ; auto | on | off (Sharp upscaling): a 3D picture smaller than the screen enlarged with sharper
+//                            ; edges than the bilinear filter (settings/auto_quality.h spatial_upscaling; auto: on with Lite and Low)
 //   smoke_picture = auto     ; auto (phones and tablets: smaller) | full | smaller (Tire smoke quality): the tire smoke on the
 //                            ; courses whose data divides its picture (course::smoke_picture_division), at the view's size or a
 //                            ; quarter of its width and height
