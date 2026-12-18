@@ -516,3 +516,14 @@ TEST(thermal_governor_sudden_fall_is_the_vendors_heat) {
     run(s, 0, 4, 60, 0.3f, 0);
     CHECK(s.take_change(c) && c.why == "slow" && s.step() == 4);
 }
+
+TEST(thermal_governor_warm_alone_stays_at_60) {
+    // A strong phone, the resolution fixed (no resolution steps), warm for minutes while drawing 120 with ease: down to 60
+    // and no further (seen at 45, then 40, on an Adreno 730); hot does go under.
+    ThermalGovernor g;
+    g.reset(thermal_ladder({60, 90, 120}, 120, false, thermal_scales(1.0f, DynamicScale::kMin, false)), 0);
+    double t = run(g, 0, 600, 200, 0.70f, 2);
+    CHECK(g.current().fps > 59.5f && g.current().fps < 60.5f);
+    run(g, t, 120, 200, 1.05f, 3);
+    CHECK(g.current().fps < 59.5f);
+}
