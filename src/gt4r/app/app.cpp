@@ -988,6 +988,7 @@ SDL_AppResult App::iterate() {
             if (s > gpu_->render_scale()) detail_.resolution_went_up();
             gpu_->set_render_scale(s);
         }
+    if (dynamic_on_ && thermal_on_) thermal_.resolution(double(SDL_GetTicksNS()) / 1e9, dynamic_.scale(), gt3r::render::DynamicScale::kMin);
     thermal_frame(wall_ms, judged, double(SDL_GetTicksNS() - now) / 1e6); // (the frame's work: this call's time so far)
     end_ticks_ = SDL_GetTicksNS();
     if (double(end_ticks_ - before_present) / 1e6 > 250) LOG_WARN("Frame %d: presenting took %.0f ms", frame_, double(end_ticks_ - before_present) / 1e6);

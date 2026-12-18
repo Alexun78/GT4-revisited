@@ -359,6 +359,132 @@ TEST(thermal_governor_steady_rate_under_the_floor) {
     CHECK(k.step() == 3);
 }
 
+TEST(thermal_governor_resolution_absorbs_first) {
+    // A OnePlus 10T in High (Full lighting), 60 fps on 120 Hz with dynamic resolution: a heavy passage, 41.6 fps for a few
+    // seconds with the 3D still at 75%. No steady rate under 60 while the dynamic resolution can still go down: the
+    // governor's resolution steps first.
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 2);
+    double t = 0, next_poll = 0;
+    const auto run_res = [&](double seconds, double fps, float scale) {
+        const double end = t + seconds;
+        while (t < end) {
+            const double f = std::min(fps, double(g.current().fps));
+            t += 1.0 / f;
+            g.resolution(t, scale, DynamicScale::kMin);
+            g.frame(t, 1000.0 / f, true, 20);
+            if (t >= next_poll) g.thermal(t, 0.5f, 0), next_poll = t + 2;
+        }
+    };
+    run_res(8, 41.6, 0.75f);
+    CHECK(g.current().fps > 59 && g.step() == 3); // (60 fps, the resolution's next limit: "slow", not "uneven")
+    ThermalGovernor::Change c;
+    CHECK(g.take_change(c) && c.why == "slow");
+    run_res(4, 41.6, 0.60f);
+    CHECK(g.current().fps > 59);
+    // At its least (50%) and still far under 60 (under 85% of it) for a while: then a steady rate, 40 on 120 Hz.
+    run_res(4, 41.6, 0.5f);
+    CHECK(g.current().fps > 59); // (under resolution_floor_s at the least)
+    run_res(8, 41.6, 0.5f);
+    CHECK(close_to(g.current().fps, 40) && close_to(g.current().display_hz, 120));
+    CHECK(g.take_change(c) && c.why == "uneven");
+    // At 40 the dynamic resolution climbs back (its target 25 ms): the frames' work then counts as at its least for
+    // the way back up (22 ms at 100%: 13.75 at 50%, over 55% of 45's frame, 12.2 ms: stays; 12 ms at 100%: 7.5, light:
+    // up to 45).
+    ThermalGovernor u;
+    u.reset(phone_ladder(), 7);
+    double tu = 0;
+    for (; tu < 4; tu += 0.025) u.resolution(tu, 1.0f, DynamicScale::kMin), u.frame(tu, 25, true, 22);
+    CHECK(u.step() == 7);
+    for (; tu < 8; tu += 0.025) u.resolution(tu, 1.0f, DynamicScale::kMin), u.frame(tu, 25, true, 12);
+    CHECK(u.step() < 7);
+}
+
+TEST(thermal_governor_settings_change_forgets_slowness) {
+    // A OnePlus 10T in Full: 120 fps not kept, then 60 not either, down to a steady 45 on 90 Hz (the frame rate's doing,
+    // not the temperature's: headroom 0.5).
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 0);
+    double t = run_busy(g, 0, 20, 45, 22);
+    CHECK(close_to(g.current().fps, 45));
+    CHECK(g.heat_step() == 0); // (the temperature took no step: a later run starts at the top)
+    // The player turns Lite on, where it holds 120: the rates ruled out are free again, back to the top at once.
+    g.forget_slowness(t);
+    CHECK(g.step() == 0);
+    ThermalGovernor::Change c;
+    CHECK(g.take_change(c) && c.why == "settings" && c.to == 0);
+    t = run_busy(g, t, 30, 125, 5);
+    CHECK(g.step() == 0);
+    // The temperature's own steps stay: warm twice (20 s apart), then a setting's slowness, then a settings change: back
+    // to the warm step, not the slow one, and never above it.
+    ThermalGovernor w;
+    w.reset(phone_ladder(), 0);
+    double tw = 0;
+    w.thermal(tw, 0.85f, 1);
+    tw = 21, w.thermal(tw, 0.85f, 1);
+    CHECK(w.step() == 2 && w.heat_step() == 2);
+    tw = run_busy(w, tw, 12, 41, 24); // (the thermal readings mild meanwhile: 0.5)
+    CHECK(w.current().fps < 59 && w.heat_step() == 2);
+    w.forget_slowness(tw);
+    CHECK(w.step() == 2);
+    // A run started from what was kept (the heat step, not the steady 40): the floor's 60 on 120 Hz.
+    CHECK(close_to(w.ladder()[w.heat_step()].fps, 60));
+}
+
+TEST(thermal_governor_settings_change_spike_not_judged) {
+    // A OnePlus 10T in High, 60 fps held; MSAA turned off: the targets made again, pipelines built for one sample, a few
+    // frames of 100 to 200 ms and two seconds at 40, then 60 again. Not slowness: it stays at 60.
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 2);
+    double t = run_busy(g, 0, 10, 60, 8);
+    CHECK(g.step() == 2);
+    g.forget_slowness(t);
+    for (int i = 0; i < 8; ++i) t += 0.15, g.frame(t, 150, true, 150);
+    for (int i = 0; i < 80; ++i) t += 0.025, g.frame(t, 25, true, 20);
+    t = run_busy(g, t, 20, 60, 8);
+    CHECK(g.step() == 2);
+    ThermalGovernor::Change c;
+    CHECK(!g.take_change(c));
+    // Pipelines still being built (hold() every frame meanwhile), 6 s at 40: not judged either.
+    for (int i = 0; i < 240; ++i) t += 0.025, g.hold(t, g.tuning().grace_s), g.frame(t, 25, true, 20);
+    t = run_busy(g, t, 10, 60, 8);
+    CHECK(g.step() == 2 && !g.take_change(c));
+    // The same 40 fps for 6 s without a change or a build: slowness, as before (a steady rate).
+    run_busy(g, t, 8, 41, 24);
+    CHECK(g.step() > 5);
+    // The dynamic resolution settles too: slow seconds after settle() leave the scale.
+    DynamicScale d;
+    d.reset(1.0f, 120);
+    d.settle();
+    for (int i = 0; i < 40 * 4; ++i) d.frame(25, 15);
+    CHECK(close_to(d.scale(), 1.0f));
+}
+
+TEST(dynamic_scale_steady_rate_target) {
+    // 60 fps on 120 Hz: 16.7 ms. A steady 40 on 120 Hz: 25 ms; 45 on 90 Hz: 22.2.
+    DynamicScale d;
+    d.reset(1.0f, 120);
+    CHECK(std::abs(d.target_ms() - 1000.0 / 60) < 0.01);
+    // GPU-bound frames of 22 ms (45 fps) against 60's target: down to its least.
+    for (int i = 0; i < 45 * 20; ++i) d.frame(22, 12);
+    CHECK(close_to(d.scale(), DynamicScale::kMin));
+    // The governor's steady 40 on 120 Hz: the target 25 ms, and the 22 ms frames take the resolution back up at once.
+    d.set_target(40, 120);
+    CHECK(std::abs(d.target_ms() - 25.0) < 0.01);
+    for (int i = 0; i < 40 * 6; ++i) d.frame(22, 12);
+    CHECK(d.scale() >= 0.75f - 1e-4f);
+    for (int i = 0; i < 40 * 20; ++i) d.frame(22, 12);
+    CHECK(close_to(d.scale(), 1.0f));
+    d.set_target(45, 90);
+    CHECK(std::abs(d.target_ms() - 2000.0 / 90) < 0.01);
+    d.set_target(0, 120); // (back to 60)
+    CHECK(std::abs(d.target_ms() - 1000.0 / 60) < 0.01);
+    // The same target again changes nothing.
+    const float before = d.scale();
+    d.set_target(0, 120);
+    CHECK(d.scale() == before);
+}
+
 TEST(thermal_governor_nearest_step) {
     const std::vector<ThermalStep> l = phone_ladder();
     CHECK(ThermalGovernor::nearest(l, {60, 0, 0.72f}) == 4);

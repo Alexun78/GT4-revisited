@@ -101,7 +101,12 @@ void PipelineWarmer::start(gt3r::render::GpuContext& gpu) {
     stop();
     if (gpu.gles()) return; // (its programs are built on first use, quickly)
     stop_ = false;
+    busy_ = true;
     thread_ = std::thread([this, &gpu, keys = gt4_warm_keys(gpu.stencil())] {
+        struct Done {
+            std::atomic<bool>& b;
+            ~Done() { b.store(false, std::memory_order_release); }
+        } done{busy_};
         // (GpuContext::pipeline logs each as "built on first use": the engine builds its own list's
         // without a line, but has no way to take more keys.)
         LOG_INFO("GT4's 3D pipelines: building %zu (the next lines \"built on first use\" until \"GT4's 3D pipelines warmed\" are these)", keys.size());

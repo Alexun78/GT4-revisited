@@ -795,6 +795,7 @@ private:
             if (then) then(a->config(), v);
             a->save_config();
             a->prepare_rendering_passes();
+            a->graphics_changed();
             a->log_display(); // (the replays' passes are among its settings)
         });
     }

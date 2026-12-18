@@ -290,6 +290,9 @@ public:
     // The GPU builds the optional lighting and spray passes' pipelines in the background when the config
     // uses them (race/replay_effects.h), so a race does not wait for them: at startup and as a setting changes.
     void prepare_rendering_passes();
+    // A graphics setting changed (the preset, a Display row): the thermal governor's rates ruled out by the frame rate,
+    // which were the old settings', free again (app_thermal.cpp).
+    void graphics_changed();
     const MenuInput& menu() const { return menu_; }
     MenuInput& menu() { return menu_; } // (a page that types text suppresses the keys typed)
     // The pad the menus read this frame, its sticks too.
@@ -349,6 +352,7 @@ private:
     void thermal_frame(double wall_ms, bool judged, double busy_ms); // every frame, after the dynamic resolution (busy: its work)
     void thermal_apply();                          // the step now: the frame limit, the display's refresh, the 3D resolution's top
     void thermal_end_race(double now_s);           // a race's statistics in the log
+    void thermal_forget_slowness();                // the graphics settings changed: the rates ruled out free again
     void thermal_vote_surface();
     float thermal_top_scale() const;               // the 3D resolution the steps start from                   // the step's rate voted on the window's surface (Android)
     // A finger going down (SDL's own event or the mouse it makes of it) that the top screen takes over the on-screen controls
@@ -402,6 +406,8 @@ private:
     int thermal_game_mode_ = -1;
     double thermal_poll_s_ = 0, thermal_trace_s_ = 0;
     float thermal_hz_asked_ = -1; // (the display refresh last asked for)
+    bool cinema_wanted_ = false; // (the settings use the lighting passes, asked then: prepare_rendering_passes)
+    double cinema_asked_s_ = -1e9;
     void* thermal_surface_ = nullptr; // (the surface last voted on, its vote, whether it was taken)
     float thermal_surface_hz_ = -1;
     bool thermal_surface_ok_ = false;

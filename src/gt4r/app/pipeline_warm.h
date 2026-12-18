@@ -24,10 +24,12 @@ public:
     void start(gt3r::render::GpuContext& gpu);
     // Waits for the thread (before the device goes or its pipelines are released).
     void stop();
+    // Still building (the frames meanwhile wait for pipelines: not the settings' pace).
+    bool busy() const { return busy_.load(std::memory_order_acquire); }
 
 private:
     std::thread thread_;
-    std::atomic<bool> stop_{false};
+    std::atomic<bool> stop_{false}, busy_{false};
 };
 
 } // namespace gt4r
