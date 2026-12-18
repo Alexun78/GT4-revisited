@@ -5,6 +5,7 @@
 #include "gt4r/app/picture_shape.h"
 #include "gt4r/race/replay_effects.h"
 #include "gt4r/save/host_files.h"
+#include "gt4r/settings/auto_quality.h"
 #include "gt4r/settings/pcsx2_pack.h"
 
 #include "audio/audio_engine.h"
@@ -79,6 +80,7 @@ std::string App::music_folder() const {
 bool App::music_folder_chosen() const { return !config_.get("music", "folder").value_or("").empty(); }
 
 void App::prepare_rendering_passes() {
+    if (gpu_) gpu_->set_spatial_upscale(settings::spatial_upscaling(config_));
     cinema_wanted_ = gpu_ && race::ReplayEffectSettings::load(config_).use_engine_passes();
     if (cinema_wanted_) gpu_->prepare_cinema(), cinema_asked_s_ = double(SDL_GetTicksNS()) / 1e9;
 }
@@ -178,6 +180,8 @@ void App::log_display() {
     std::snprintf(head, sizeof head, "window %dx%d pixels%s, %.0f Hz, 3D at %s of it%s", pw, ph, fullscreen() ? " (full screen)" : "", refresh_rate(),
                   gpu_ ? settings::percent(gpu_->render_scale()).c_str() : "none", dynamic_on_ ? " (dynamic)" : "");
     std::string line = std::string(head) + "; " + settings::describe(video_) + ", " + race::describe(race::ReplayEffectSettings::load(config_));
+    line += std::string(", spatial_upscaler ") + gt3r::to_lower(config_.get("video", "spatial_upscaler").value_or("auto")) +
+            (gpu_ && gpu_->spatial_upscale() ? " (on)" : " (off)");
     if (line == display_logged_) return;
     LOG_INFO("Display: %s", line.c_str());
     display_logged_ = std::move(line);

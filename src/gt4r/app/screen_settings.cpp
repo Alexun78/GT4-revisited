@@ -357,6 +357,17 @@ private:
         std::string lowered = "Lowered when the GPU is too slow";
         if (const auto* d = app.dynamic_scale()) lowered += " (now " + settings::percent(d->scale()) + ")";
         rows_.choice("Dynamic resolution", {"Never lowered", lowered}, v.dynamic_resolution, [set](size_t i) { set([&](auto& n) { n.dynamic_resolution = i == 1; }); }).enabled = app.gpu() != nullptr;
+        // The spatial upscaling (settings::spatial_upscaling): a 3D picture smaller than the screen enlarged with sharper edges.
+        {
+            gt3r::IniDocument as_auto = app.config();
+            as_auto.set("video", "spatial_upscaler", "auto");
+            config_row(app, "Sharp upscaling", "video", "spatial_upscaler",
+                       {{"auto", settings::spatial_upscaling(as_auto) ? "Automatic (On)" : "Automatic (Off)"}, {"on", "On"}, {"off", "Off"}}, "auto");
+            PageRow& r = rows_.rows.back();
+            r.enabled = app.gpu() && app.gpu()->spatial_upscale_supported();
+            if (app.gpu() && !r.enabled) r.tag = "not on OpenGL ES";
+            else if (app.gpu() && app.gpu()->spatial_upscale()) r.tag = "below 100% 3D resolution";
+        }
         // The tire smoke on the courses whose data divides its picture: at the view's size (Full), or a quarter of its width and
         // height (Reduced).
         const std::string smoke_auto = settings::smaller_smoke(settings::SmokePicture::Automatic, gt3r::platform::is_mobile()) ? "Automatic (Reduced)" : "Automatic (Full)";
