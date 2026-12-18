@@ -127,8 +127,11 @@ TEST(auto_quality_presets) {
     CHECK(word(medium, "lighting_shading") == "original" && word(medium, "msaa") == "2" && word(medium, "anisotropy") == "4");
     CHECK(word(preset_words(QualityTier::Medium, pc), "msaa") == "4" && word(preset_words(QualityTier::Medium, pc), "anisotropy") == "16");
     const QualityWords high = preset_words(QualityTier::High, p);
-    CHECK(word(high, "lighting_shading") == "full" && word(high, "upscaling") == "performance" && word(high, "temporal_aa") == "on");
-    CHECK(word(high, "ray_tracing") == "off");
+    // (a phone's High: sharp at the screen's own size, the original lighting, no temporal anti-aliasing or upscaling)
+    CHECK(word(high, "lighting_shading") == "original" && word(high, "upscaling") == "off" && word(high, "temporal_aa") == "off");
+    CHECK(word(high, "ray_tracing") == "off" && word(high, "msaa") == "2" && word(high, "render_scale") == "auto");
+    const QualityWords pc_high = preset_words(QualityTier::High, pc);
+    CHECK(word(pc_high, "lighting_shading") == "full" && word(pc_high, "upscaling") == "performance" && word(pc_high, "temporal_aa") == "on");
     const QualityWords ultra = preset_words(QualityTier::Ultra, pc);
     CHECK(word(ultra, "lighting_shading") == "full" && word(ultra, "upscaling") == "off" && word(ultra, "ray_tracing") == "standard");
     CHECK(word(ultra, "dynamic_resolution") == "off" && word(ultra, "draw_distance") == "unlimited");

@@ -225,11 +225,13 @@ QualityWords preset_words(QualityTier t, const DeviceFacts& d) {
     const auto msaa = [&](int n) { return std::to_string(std::max(1, std::min(n, d.max_msaa))); };
     QualityWords w;
     const auto add = [&](const char* k, std::string v) { w.emplace_back(k, std::move(v)); };
-    const bool full = t >= T::High && d.cinema;
+    // (a phone or tablet: the picture sharp at the screen's own size first; the lighting passes and the temporal
+    // upscaling there drew the 3D at a third of the screen's pixels and smeared it in motion: chosen by hand only)
+    const bool full = t >= T::High && d.cinema && !m;
     add("lighting_shading", full ? "full" : "original");
     add("ray_tracing", t == T::Ultra && full && d.ray_tracing ? "standard" : "off");
     add("tire_spray", full ? "volumetric" : "original");
-    add("temporal_aa", "on");
+    add("temporal_aa", m ? "off" : "on");
     add("upscaling", t == T::High && full ? "performance" : "off");
     switch (t) {
     case T::Lite: add("msaa", "1"), add("anisotropy", "1"); break;
