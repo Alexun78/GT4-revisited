@@ -231,8 +231,10 @@ QualityWords preset_words(QualityTier t, const DeviceFacts& d) {
     add("lighting_shading", full ? "full" : "original");
     add("ray_tracing", t == T::Ultra && full && d.ray_tracing ? "standard" : "off");
     add("tire_spray", full ? "volumetric" : "original");
-    add("temporal_aa", m ? "off" : "on");
-    add("upscaling", t == T::High && full ? "performance" : "off");
+    // (no temporal anti-aliasing chosen for anyone: it smeared the picture in motion; the edges get MSAA, the 3D the
+    // screen's size; the anti-aliasing and the upscaling stay a choice by hand)
+    add("temporal_aa", "off");
+    add("upscaling", "off");
     switch (t) {
     case T::Lite: add("msaa", "1"), add("anisotropy", "1"); break;
     case T::Low: add("msaa", "1"), add("anisotropy", "2"); break;

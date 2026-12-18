@@ -132,7 +132,8 @@ TEST(auto_quality_presets) {
     CHECK(word(high, "ray_tracing") == "off" && word(high, "msaa") == "2" && word(high, "render_scale") == "auto");
     CHECK(word(high, "dynamic_resolution") == "off" && word(medium, "dynamic_resolution") == "off");
     const QualityWords pc_high = preset_words(QualityTier::High, pc);
-    CHECK(word(pc_high, "lighting_shading") == "full" && word(pc_high, "upscaling") == "performance" && word(pc_high, "temporal_aa") == "on");
+    CHECK(word(pc_high, "lighting_shading") == "full" && word(pc_high, "upscaling") == "off" && word(pc_high, "temporal_aa") == "off");
+    CHECK(word(pc_high, "msaa") == "4");
     const QualityWords ultra = preset_words(QualityTier::Ultra, pc);
     CHECK(word(ultra, "lighting_shading") == "full" && word(ultra, "upscaling") == "off" && word(ultra, "ray_tracing") == "standard");
     CHECK(word(ultra, "dynamic_resolution") == "off" && word(ultra, "draw_distance") == "unlimited");
