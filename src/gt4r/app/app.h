@@ -346,7 +346,7 @@ private:
     // The thermal governor ([video] thermal; app_thermal.cpp, the engine's render/thermal_governor.h).
     void thermal_start();                          // at the start, after the 3D resolution
     void thermal_relabel();                        // its steps again: the frame limit or the dynamic resolution changed
-    void thermal_frame(double wall_ms, bool judged); // every frame, after the dynamic resolution
+    void thermal_frame(double wall_ms, bool judged, double busy_ms); // every frame, after the dynamic resolution (busy: its work)
     void thermal_apply();                          // the step now: the frame limit, the display's refresh, the 3D resolution's top
     void thermal_end_race(double now_s);           // a race's statistics in the log
     void thermal_vote_surface();
@@ -457,6 +457,7 @@ private:
     int pops_ = 0;
     bool quit_ = false;
     Uint64 last_ticks_ = 0;
+    Uint64 affinity_ticks_ = 0; // (GT3R_CPU_CORES: the last time every thread was set)
     static inline Uint64 frame_time_ns_ = 1; // (never 0, which the pages take as not read yet)
     int frame_ = 0;
 

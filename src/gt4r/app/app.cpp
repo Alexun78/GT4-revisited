@@ -13,6 +13,7 @@
 #include "app/button_prompts.h"
 #include "app/online_lobby.h"
 #include "net/join_link.h"
+#include "base/cpu_affinity.h"
 #include "base/file.h"
 #include "base/flight_recorder.h"
 #include "base/log.h"
@@ -210,6 +211,8 @@ bool App::init(int argc, char** argv) {
         }
     for (std::string& a : arg_list) arg_ptrs.push_back(a.data());
     argc = int(arg_ptrs.size()), argv = arg_ptrs.data();
+    // GT3R_CPU_CORES (a test: the game on some of the cores, base/cpu_affinity.h), before the threads.
+    gt3r::cpu_affinity::apply_from_env();
 #ifdef SDL_PLATFORM_WINDOWS
     // Xbox pads through SDL's RAWINPUT driver, for their impulse triggers, unless [input] xbox_driver = xinput: SDL takes it
     // as it starts its joysticks.
@@ -723,6 +726,8 @@ SDL_AppResult App::iterate() {
         performance_hint_.frame(hinted && rate > 0 ? int64_t(0.75e9 / rate) : 0);
     }
     const Uint64 now = SDL_GetTicksNS();
+    // GT3R_CPU_CORES: the threads the system made since (from threads it had made before), every two seconds.
+    if (gt3r::cpu_affinity::active() && now - affinity_ticks_ > 2'000'000'000ull) affinity_ticks_ = now, gt3r::cpu_affinity::reapply();
     const double wall_ms = double(now - last_ticks_) / 1e6; // since the last frame (since its wait, where the frames are held to a pace)
     double dt = std::min(wall_ms / 1e3, 0.1);
     last_ticks_ = now;
@@ -982,7 +987,7 @@ SDL_AppResult App::iterate() {
             if (s > gpu_->render_scale()) detail_.resolution_went_up();
             gpu_->set_render_scale(s);
         }
-    thermal_frame(wall_ms, judged);
+    thermal_frame(wall_ms, judged, double(SDL_GetTicksNS() - now) / 1e6); // (the frame's work: this call's time so far)
     end_ticks_ = SDL_GetTicksNS();
     if (double(end_ticks_ - before_present) / 1e6 > 250) LOG_WARN("Frame %d: presenting took %.0f ms", frame_, double(end_ticks_ - before_present) / 1e6);
     if (double(before_present - now) / 1e6 > 250) LOG_WARN("Frame %d: its work took %.0f ms", frame_, double(before_present - now) / 1e6);

@@ -193,7 +193,7 @@ void App::thermal_end_race(double now) {
     thermal_race_ = false;
 }
 
-void App::thermal_frame(double wall_ms, bool judged) {
+void App::thermal_frame(double wall_ms, bool judged, double busy_ms) {
     if (!thermal_on_) return;
     const double now = now_s();
     // A race's frames (its view on screen, not Drive's lists): judged for the frame rate, and counted in its statistics.
@@ -206,7 +206,7 @@ void App::thermal_frame(double wall_ms, bool judged) {
     } else if (!race && thermal_race_) {
         thermal_end_race(now);
     }
-    thermal_.frame(now, wall_ms, race && judged);
+    thermal_.frame(now, wall_ms, race && judged, busy_ms);
     if (now >= thermal_poll_s_) {
         thermal_poll_s_ = now + kPollS;
         thermal_.thermal(now, thermal_monitor_.headroom(kForecastS), thermal_monitor_.status());

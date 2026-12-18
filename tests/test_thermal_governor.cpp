@@ -45,25 +45,31 @@ const float kNone = std::nanf("");
 
 TEST(thermal_ladder_steps) {
     const std::vector<ThermalStep> l = phone_ladder();
-    CHECK(l.size() == 6);
+    CHECK(l.size() == 9);
     CHECK(close_to(l[0].fps, 120) && close_to(l[0].display_hz, 120) && l[0].scale == 0);
     CHECK(close_to(l[1].fps, 90) && close_to(l[1].display_hz, 90) && l[1].scale == 0);
     CHECK(close_to(l[2].fps, 60) && close_to(l[2].display_hz, 120) && l[2].scale == 0); // (every second 120 Hz refresh: a late frame waits 8 ms more, not 17)
     CHECK(close_to(l[3].scale, 0.85f) && close_to(l[4].scale, 0.72f) && close_to(l[5].scale, 0.60f));
     CHECK(close_to(l[5].fps, 60) && close_to(l[5].display_hz, 120));
+    // Under the floor, the steady rates: every second 90 Hz refresh, every third and fourth 120 Hz one, the resolution's
+    // full limit.
+    CHECK(close_to(l[6].fps, 45) && close_to(l[6].display_hz, 90) && l[6].scale == 0);
+    CHECK(close_to(l[7].fps, 40) && close_to(l[7].display_hz, 120) && l[7].scale == 0);
+    CHECK(close_to(l[8].fps, 30) && close_to(l[8].display_hz, 120) && l[8].scale == 0);
     // Without the display's modes: every refresh and every second one.
     const std::vector<ThermalStep> one = thermal_ladder({}, 120, false, {});
-    CHECK(one.size() == 2 && close_to(one[0].fps, 120) && close_to(one[1].fps, 60) && close_to(one[1].display_hz, 120));
+    CHECK(one.size() == 4 && close_to(one[0].fps, 120) && close_to(one[1].fps, 60) && close_to(one[1].display_hz, 120) && close_to(one[2].fps, 40));
     // limit_60fps: nothing above 60 on a 120 Hz display, 72 on a 144 Hz one.
     const std::vector<ThermalStep> limited = thermal_ladder({60, 90, 120}, 120, true, {});
-    CHECK(limited.size() == 1 && close_to(limited[0].fps, 60) && close_to(limited[0].display_hz, 120));
+    CHECK(limited.size() == 4 && close_to(limited[0].fps, 60) && close_to(limited[0].display_hz, 120) && close_to(limited[1].fps, 45));
     const std::vector<ThermalStep> pc = thermal_ladder({}, 144, false, {});
-    CHECK(pc.size() == 2 && close_to(pc[0].fps, 144) && close_to(pc[1].fps, 72));
+    CHECK(pc.size() == 4 && close_to(pc[0].fps, 144) && close_to(pc[1].fps, 72) && close_to(pc[2].fps, 48) && close_to(pc[3].fps, 36));
     const std::vector<ThermalStep> pc60 = thermal_ladder({}, 144, true, {});
-    CHECK(pc60.size() == 1 && close_to(pc60[0].fps, 72));
+    CHECK(pc60.size() == 3 && close_to(pc60[0].fps, 72));
     // A 60 Hz tablet: one rate, the resolution's limits under it.
     const std::vector<ThermalStep> tablet = thermal_ladder({60}, 60, false, thermal_scales(0.8f, DynamicScale::kMin, true));
-    CHECK(tablet.size() == 4 && close_to(tablet[0].fps, 60) && tablet[0].scale == 0 && close_to(tablet[1].scale, 0.68f) && close_to(tablet[3].scale, 0.5f));
+    CHECK(tablet.size() == 5 && close_to(tablet[0].fps, 60) && tablet[0].scale == 0 && close_to(tablet[1].scale, 0.68f) && close_to(tablet[3].scale, 0.5f));
+    CHECK(close_to(tablet[4].fps, 30) && close_to(tablet[4].display_hz, 60));
     CHECK(gt3r::render::describe(l[4]) == "60 fps on 120 Hz, resolution up to 72%");
 }
 
@@ -149,9 +155,11 @@ TEST(thermal_governor_hot_steps_down_two) {
     g.thermal(4, 0.97f, 1);
     CHECK(g.step() == 4);
     g.thermal(8, 0.97f, 3);
-    CHECK(g.step() == 5);
-    g.thermal(12, 0.99f, 4); // (the bottom: stays)
-    CHECK(g.step() == 5);
+    CHECK(g.step() == 6); // (45 fps: the steady rates under the floor)
+    g.thermal(12, 0.99f, 4);
+    CHECK(g.step() == 8);
+    g.thermal(16, 0.99f, 4); // (the bottom: stays)
+    CHECK(g.step() == 8);
 }
 
 TEST(thermal_governor_cool_steps_up_with_hysteresis) {
@@ -202,10 +210,10 @@ TEST(thermal_governor_relabel_keeps_the_step) {
     g.reset(phone_ladder(), 4); // 60 fps at 72%
     // limit_60fps turned on: the same step on the shorter ladder.
     g.relabel(thermal_ladder({60, 90, 120}, 120, true, thermal_scales(1.0f, DynamicScale::kMin, true)));
-    CHECK(g.ladder().size() == 4 && g.step() == 2 && close_to(g.current().scale, 0.72f));
+    CHECK(g.ladder().size() == 7 && g.step() == 2 && close_to(g.current().scale, 0.72f));
     // The dynamic resolution turned off: the 60 fps step.
     g.relabel(thermal_ladder({60, 90, 120}, 120, false, {}));
-    CHECK(g.ladder().size() == 3 && g.step() == 2);
+    CHECK(g.ladder().size() == 6 && g.step() == 2);
 }
 
 TEST(thermal_governor_statistics) {
@@ -273,11 +281,66 @@ TEST(thermal_governor_lowest_rate_not_kept_lowers_the_resolution) {
     CHECK(g.step() == 4);
     t = run(g, t, 60, 60, 0.4f, 0);
     CHECK(g.step() == 3);
-    // The bottom: stays.
+    // The last resolution step not kept either: the highest steady rate kept (45 on 90 Hz), where it stays.
     ThermalGovernor b;
     b.reset(phone_ladder(), 5);
     run(b, 0, 30, 50, 0.7f, 1);
-    CHECK(b.step() == 5);
+    CHECK(b.step() == 6);
+}
+
+// A race's frames as `run` makes them, each with `busy_ms` of work.
+double run_busy(ThermalGovernor& g, double t, double seconds, double capable, double busy_ms) {
+    const double end = t + seconds;
+    double next_poll = t;
+    while (t < end) {
+        const double fps = std::min(capable, double(g.current().fps));
+        t += 1.0 / fps;
+        g.frame(t, 1000.0 / fps, true, busy_ms);
+        if (t >= next_poll) g.thermal(t, 0.5f, 0), next_poll = t + 2;
+    }
+    return t;
+}
+
+TEST(thermal_governor_steady_rate_under_the_floor) {
+    // A weak phone's CPU, 45 fps under 60 on 120 Hz (frames of 2 and 3 refreshes in turn): straight to 45, every second
+    // 90 Hz refresh, without the resolution steps (it is not the pixels).
+    ThermalGovernor g;
+    g.reset(phone_ladder(), 2);
+    double t = run_busy(g, 0, 8, 45, 22);
+    CHECK(g.step() == 6);
+    ThermalGovernor::Change c;
+    CHECK(g.take_change(c) && c.why == "uneven" && c.from == 2 && c.to == 6);
+    // Its frames' work still too long for 60: it stays, also after the floor's 30 s and a minute cool (the temperature does
+    // not take it up: only its frames' work does).
+    t = run_busy(g, t, 60, 45, 22);
+    CHECK(g.step() == 6 && !g.take_change(c));
+    // Lighter (a straight, fewer cars): back to 60 at once (the block over).
+    t = run_busy(g, t, 7, 70, 9);
+    CHECK(g.step() == 2);
+    CHECK(g.take_change(c) && c.why == "light" && c.from == 6 && c.to == 2);
+    // Too heavy again: down, and the floor blocked twice as long (60 s): light frames within it do not take it up.
+    t = run_busy(g, t, 8, 45, 22);
+    CHECK(g.step() == 6);
+    t = run_busy(g, t, 40, 70, 9);
+    CHECK(g.step() == 6);
+    t = run_busy(g, t, 30, 70, 9);
+    CHECK(g.step() == 2);
+    // 41 fps: 40 on 120 Hz; not even that (35 fps): 30.
+    ThermalGovernor f;
+    f.reset(phone_ladder(), 2);
+    run_busy(f, 0, 8, 41, 24);
+    CHECK(f.step() == 7);
+    ThermalGovernor s;
+    s.reset(phone_ladder(), 2);
+    run_busy(s, 0, 8, 35, 28);
+    CHECK(s.step() == 8);
+    // 57 fps under 60 (95% of it): kept, no steady rate; 53 (88%): a resolution step first, as before.
+    ThermalGovernor k;
+    k.reset(phone_ladder(), 2);
+    run_busy(k, 0, 10, 57.5, 15);
+    CHECK(k.step() == 2);
+    run_busy(k, 10.5, 10, 53, 17);
+    CHECK(k.step() == 3);
 }
 
 TEST(thermal_governor_nearest_step) {
@@ -292,7 +355,7 @@ TEST(thermal_governor_sudden_fall_is_the_vendors_heat) {
     // A OnePlus Pad 4 (144, 120, 90, 60 Hz): 90 fps held for minutes, then 38 (its own throttling, Android's readings
     // calm): the lowest rate with a resolution step at once, and no step up for 3 minutes however cool the readings.
     const std::vector<ThermalStep> l = thermal_ladder({144, 120, 90, 60, 50, 48, 30}, 120, false, thermal_scales(1.0f, DynamicScale::kMin, true));
-    CHECK(l.size() == 8 && close_to(l[2].fps, 90) && close_to(l[3].fps, 72) && close_to(l[3].display_hz, 144) && close_to(l[4].fps, 60) && close_to(l[4].display_hz, 120));
+    CHECK(l.size() == 14 && close_to(l[2].fps, 90) && close_to(l[3].fps, 72) && close_to(l[3].display_hz, 144) && close_to(l[4].fps, 60) && close_to(l[4].display_hz, 120));
     ThermalGovernor g;
     g.reset(l, 2);
     double t = run(g, 0, 100, 95, 0.7f, 0);
