@@ -728,6 +728,7 @@ SDL_AppResult App::iterate() {
     const Uint64 now = SDL_GetTicksNS();
     // GT3R_CPU_CORES: the threads the system made since (from threads it had made before), every two seconds.
     if (gt3r::cpu_affinity::active() && now - affinity_ticks_ > 2'000'000'000ull) affinity_ticks_ = now, gt3r::cpu_affinity::reapply();
+    gt3r::cpu_affinity::game_thread(); // (GT3R_GAME_CORES: the game thread on the fast cores, the first frame; base/cpu_affinity.h)
     const double wall_ms = double(now - last_ticks_) / 1e6; // since the last frame (since its wait, where the frames are held to a pace)
     double dt = std::min(wall_ms / 1e3, 0.1);
     last_ticks_ = now;
