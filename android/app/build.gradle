@@ -30,13 +30,16 @@ if (!file("${sdlDir}/android-project").exists()) {
 // the engine's cmake/ApplyPatches.cmake does on desktops; fetch-sdl.sh applies the same): the pipeline cache file
 // (GpuOptions::pipeline_cache) and the Vulkan objects behind SDL's (sdl-gt3r-vulkan-interop.patch), which the GPU time per
 // pass (GT3R_GPU_TIMING=1, always built on Android) and Arm ASR (-Pasr) record through, then a fragment shading rate per
-// pipeline (sdl-gt3r-shading-rate.patch, the engine's GT3R_VRS=1). A tree given with -PSDL_DIR is
+// pipeline (sdl-gt3r-shading-rate.patch, the engine's GT3R_VRS=1), last a graphics pipeline of the same layout as the one
+// before keeping its descriptor sets (sdl-gt3r-descriptors.patch: less CPU a draw call, which a weak phone's CPU feels
+// most; after the others, so that a tree patched before it takes it too). A tree given with -PSDL_DIR is
 // patched the same way; one where a patch neither is in nor applies stops the build.
 if (!quest) {
     def engineDir = file("${rootDir}/../engine/gt3r")
     def sdlPatches = [file("${engineDir}/android/sdl-pipeline-cache.patch"),
                       file("${engineDir}/cmake/patches/sdl-gt3r-vulkan-interop.patch"),
-                      file("${engineDir}/cmake/patches/sdl-gt3r-shading-rate.patch")]
+                      file("${engineDir}/cmake/patches/sdl-gt3r-shading-rate.patch"),
+                      file("${engineDir}/cmake/patches/sdl-gt3r-descriptors.patch")]
     def git = { List<String> args ->
         def p = (['git', '-C', sdlDir.path] + args).execute()
         p.consumeProcessOutput(new StringBuilder(), new StringBuilder())
@@ -102,6 +105,9 @@ android {
                     def asrDir = project.findProperty('asr')
                     if (asrDir) arguments "-DFETCHCONTENT_SOURCE_DIR_ARM_ASR=${asrDir}"
                 }
+                // -PnativeJobs=<n>: at most n compilers and linkers at once (ninja takes every core otherwise).
+                if (project.hasProperty('nativeJobs'))
+                    arguments "-DCMAKE_JOB_POOLS=native=${project.findProperty('nativeJobs')}", '-DCMAKE_JOB_POOL_COMPILE=native', '-DCMAKE_JOB_POOL_LINK=native'
                 if (compilerLauncher)
                     arguments "-DCMAKE_C_COMPILER_LAUNCHER=${compilerLauncher}", "-DCMAKE_CXX_COMPILER_LAUNCHER=${compilerLauncher}"
                 targets 'gt4r'
