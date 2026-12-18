@@ -95,7 +95,7 @@ void App::thermal_start() {
     if (thermal_settings_.cool) t.cool = *thermal_settings_.cool;
     const std::vector<float> rates = thermal_settings_.display ? gt3r::platform::display_refresh_rates() : std::vector<float>{};
     const bool battery = thermal_game_mode_ == 3; // (the player's choice in the system's game settings: 60 at the most)
-    const std::vector<float> scales = gt3r::render::thermal_scales(thermal_top_scale(), gt3r::render::DynamicScale::kMin, gpu_ != nullptr);
+    const std::vector<float> scales = gt3r::render::thermal_scales(thermal_top_scale(), gt3r::render::DynamicScale::kMin, gpu_ != nullptr && video_.dynamic_resolution);
     std::vector<gt3r::render::ThermalStep> ladder = gt3r::render::thermal_ladder(rates, float(refresh_rate()), video_.limit_60fps || battery, scales);
     double age = 0;
     const std::optional<gt3r::render::ThermalStep> kept = load_state(age);
@@ -126,7 +126,7 @@ float App::thermal_top_scale() const {
 void App::thermal_relabel() {
     if (!thermal_on_) return;
     const std::vector<float> rates = thermal_settings_.display ? gt3r::platform::display_refresh_rates() : std::vector<float>{};
-    const std::vector<float> scales = gt3r::render::thermal_scales(thermal_top_scale(), gt3r::render::DynamicScale::kMin, gpu_ != nullptr);
+    const std::vector<float> scales = gt3r::render::thermal_scales(thermal_top_scale(), gt3r::render::DynamicScale::kMin, gpu_ != nullptr && video_.dynamic_resolution);
     std::vector<gt3r::render::ThermalStep> ladder =
         gt3r::render::thermal_ladder(rates, float(refresh_rate()), video_.limit_60fps || thermal_game_mode_ == 3, scales);
     if (ladder == thermal_.ladder()) {
