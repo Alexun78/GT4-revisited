@@ -189,6 +189,7 @@ void App::choose_picture_quality(std::optional<settings::QualityTier> tier) {
     n.fullscreen = video_.fullscreen;
     set_video(n); // (the MSAA, the anisotropy, the 3D resolution and the frame limit applied; saves the config)
     prepare_rendering_passes();
+    graphics_changed(); // (the lighting too, which Video does not hold)
     log_display();
 }
 

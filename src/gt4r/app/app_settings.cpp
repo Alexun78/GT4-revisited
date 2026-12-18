@@ -79,7 +79,8 @@ std::string App::music_folder() const {
 bool App::music_folder_chosen() const { return !config_.get("music", "folder").value_or("").empty(); }
 
 void App::prepare_rendering_passes() {
-    if (gpu_ && race::ReplayEffectSettings::load(config_).use_engine_passes()) gpu_->prepare_cinema();
+    cinema_wanted_ = gpu_ && race::ReplayEffectSettings::load(config_).use_engine_passes();
+    if (cinema_wanted_) gpu_->prepare_cinema(), cinema_asked_s_ = double(SDL_GetTicksNS()) / 1e9;
 }
 
 void App::set_music_folder(const std::string& path) {
@@ -164,6 +165,9 @@ void App::set_video(const settings::Video& v) {
     if (gpu_ && v.scenery_sort != was.scenery_sort) gpu_->set_scenery_sort(gt3r::render::scenery_sort_on(v.scenery_sort, gt3r::platform::is_mobile()));
     if (v.render_scale != was.render_scale || v.dynamic_resolution != was.dynamic_resolution) reset_dynamic_scale(), thermal_relabel();
     if (v.texture_packs != was.texture_packs) use_texture_packs();
+    settings::Video same = v; // (the window and the counter are not the picture's cost)
+    same.fullscreen = was.fullscreen, same.show_fps = was.show_fps, same.fps_resolution = was.fps_resolution;
+    if (same != was) graphics_changed();
     log_display();
 }
 

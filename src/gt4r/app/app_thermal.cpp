@@ -24,7 +24,8 @@ constexpr double kTraceS = 30;  // a line of the state in the log
 
 double now_s() { return double(SDL_GetTicksNS()) / 1e9; }
 
-// The step reached, kept from one run to the next (each race of a scripted series is a run of its own; a player may close
+// The step the temperature reached (ThermalGovernor::heat_step: not the rates a setting was too slow for, which the next
+// run may not share), kept from one run to the next (each race of a scripted series is a run of its own; a player may close
 // the game and open it again warm): <user data>/thermal_state.txt, "<fps> <resolution limit> <seconds since 1970>". Taken
 // back when under 15 minutes old: the device has not had time to cool, and the cool rule steps up if it has.
 constexpr double kStateMaxAgeS = 15 * 60;
@@ -160,6 +161,9 @@ void App::thermal_apply() {
     // its targets sized once for the setting's.
     if (dynamic_on_ && gpu_) {
         dynamic_.set_limit(s.scale);
+        // Its target: a steady rate's own frame time (25 ms at 40 fps on 120 Hz), not 60's, so that the pixels come back
+        // there; 60 fps on the step's refresh at and above the floor, as before.
+        dynamic_.set_target(s.fps < 59.5f ? s.fps : 0.0f, s.display_hz > 0 ? s.display_hz : float(refresh_rate()));
         if (dynamic_.scale() != gpu_->render_scale()) {
             LOG_INFO("Dynamic resolution: %d %% (thermal)", int(std::lround(dynamic_.scale() * 100)));
             gpu_->set_render_scale(dynamic_.scale());
@@ -188,6 +192,26 @@ void App::thermal_vote_surface() {
     thermal_surface_ = surface, thermal_surface_hz_ = vote, thermal_surface_ok_ = ok;
 }
 
+// A graphics setting changed: the rates the frame rate ruled out were the old settings', and the next seconds' frames
+// (targets made again, pipelines built for another sample count) are not the new settings' pace: neither the governor nor
+// the dynamic resolution judges them (a OnePlus 10T in High at 60 fps fell to 40 and stayed when MSAA was turned off).
+void App::graphics_changed() {
+    if (dynamic_on_) dynamic_.settle();
+    thermal_forget_slowness();
+}
+
+// The graphics settings changed (App::graphics_changed): the rates the frame rate ruled out were another setting's.
+void App::thermal_forget_slowness() {
+    if (!thermal_on_) return;
+    const size_t was = thermal_.step();
+    thermal_.forget_slowness(now_s());
+    gt3r::render::ThermalGovernor::Change c;
+    thermal_.take_change(c);
+    if (thermal_.step() != was) LOG_INFO("Thermal: the graphics settings changed: %s (the temperature's step)", gt3r::render::describe(thermal_.current()).c_str());
+    thermal_apply();
+    save_state(thermal_.ladder()[thermal_.heat_step()]);
+}
+
 void App::thermal_end_race(double now) {
     LOG_INFO("Thermal: the race's statistics: %s", thermal_.stats(now).c_str());
     thermal_race_ = false;
@@ -206,6 +230,12 @@ void App::thermal_frame(double wall_ms, bool judged, double busy_ms) {
     } else if (!race && thermal_race_) {
         thermal_end_race(now);
     }
+    // (GT4's pipelines or the lighting passes' being built: frames that wait for them are not judged, nor 3 s after)
+    // (the lighting passes' wait at most a minute: one that never comes does not stop the governor for good)
+    if (gt4_pipelines_.busy() || (gpu_ && cinema_wanted_ && !gpu_->cinema_ready() && now - cinema_asked_s_ < 60)) {
+        thermal_.hold(now, thermal_.tuning().grace_s);
+        if (dynamic_on_) dynamic_.settle();
+    }
     thermal_.frame(now, wall_ms, race && judged, busy_ms);
     if (now >= thermal_poll_s_) {
         thermal_poll_s_ = now + kPollS;
@@ -220,7 +250,7 @@ void App::thermal_frame(double wall_ms, bool judged, double busy_ms) {
                  gt3r::render::describe(thermal_.ladder()[c.to]).c_str(), c.why.c_str(), fps, double(thermal_.headroom()), thermal_.status(),
                  gt3r::platform::thermal_status_word(thermal_.status()), fps_shown_, gpu_ ? int(std::lround(gpu_->render_scale() * 100)) : 0);
         thermal_apply();
-        save_state(thermal_.current());
+        save_state(thermal_.ladder()[thermal_.heat_step()]); // (the temperature's step alone: not a setting's slowness)
     }
     if (now >= thermal_trace_s_) {
         thermal_trace_s_ = now + kTraceS;
