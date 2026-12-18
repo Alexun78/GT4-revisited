@@ -244,7 +244,9 @@ QualityWords preset_words(QualityTier t, const DeviceFacts& d) {
     add("draw_distance", t == T::Ultra ? "unlimited" : "original");
     add("showroom_wheels", t <= T::Low || (t == T::Medium && m) ? "off" : "on");
     add("render_scale", "auto");
-    add("dynamic_resolution", t == T::Ultra && !m ? "off" : "on");
+    // (a phone that can draw the screen's size keeps it: the governor lowers the pace when it warms, never the sharpness;
+    // Lite and Low phones need the dynamic resolution to reach their pace)
+    add("dynamic_resolution", (t == T::Ultra && !m) || (m && t >= T::Medium) ? "off" : "on");
     add("limit_60fps", t <= T::Low ? "on" : "off");
     add("smoke_picture", t <= T::Low ? "smaller" : "auto");
     add("menu_car_stage", t <= T::Low ? "smaller" : "auto");

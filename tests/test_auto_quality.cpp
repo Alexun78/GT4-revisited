@@ -130,6 +130,7 @@ TEST(auto_quality_presets) {
     // (a phone's High: sharp at the screen's own size, the original lighting, no temporal anti-aliasing or upscaling)
     CHECK(word(high, "lighting_shading") == "original" && word(high, "upscaling") == "off" && word(high, "temporal_aa") == "off");
     CHECK(word(high, "ray_tracing") == "off" && word(high, "msaa") == "2" && word(high, "render_scale") == "auto");
+    CHECK(word(high, "dynamic_resolution") == "off" && word(medium, "dynamic_resolution") == "off");
     const QualityWords pc_high = preset_words(QualityTier::High, pc);
     CHECK(word(pc_high, "lighting_shading") == "full" && word(pc_high, "upscaling") == "performance" && word(pc_high, "temporal_aa") == "on");
     const QualityWords ultra = preset_words(QualityTier::Ultra, pc);
