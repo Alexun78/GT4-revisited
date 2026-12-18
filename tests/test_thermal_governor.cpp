@@ -334,6 +334,22 @@ TEST(thermal_governor_steady_rate_under_the_floor) {
     s.reset(phone_ladder(), 2);
     run_busy(s, 0, 8, 35, 28);
     CHECK(s.step() == 8);
+    // At 30 with light frames: up a steady rate at a time while each is light enough (40, then 45; not 60).
+    ThermalGovernor u;
+    u.reset(phone_ladder(), 8);
+    double tu = run_busy(u, 0, 4, 100, 10);
+    CHECK(u.step() == 7);
+    tu = run_busy(u, tu, 4, 100, 10);
+    CHECK(u.step() == 6);
+    run_busy(u, tu, 10, 100, 10);
+    CHECK(u.step() == 6);
+    // A steady rate not kept for two windows: the next one down.
+    ThermalGovernor d;
+    d.reset(phone_ladder(), 6);
+    run_busy(d, 0, 4, 41, 24);
+    CHECK(d.step() == 6);
+    run_busy(d, 4, 4, 41, 24);
+    CHECK(d.step() == 7);
     // 57 fps under 60 (95% of it): kept, no steady rate; 53 (88%): a resolution step first, as before.
     ThermalGovernor k;
     k.reset(phone_ladder(), 2);
@@ -355,7 +371,7 @@ TEST(thermal_governor_sudden_fall_is_the_vendors_heat) {
     // A OnePlus Pad 4 (144, 120, 90, 60 Hz): 90 fps held for minutes, then 38 (its own throttling, Android's readings
     // calm): the lowest rate with a resolution step at once, and no step up for 3 minutes however cool the readings.
     const std::vector<ThermalStep> l = thermal_ladder({144, 120, 90, 60, 50, 48, 30}, 120, false, thermal_scales(1.0f, DynamicScale::kMin, true));
-    CHECK(l.size() == 14 && close_to(l[2].fps, 90) && close_to(l[3].fps, 72) && close_to(l[3].display_hz, 144) && close_to(l[4].fps, 60) && close_to(l[4].display_hz, 120));
+    CHECK(l.size() == 13 && close_to(l[2].fps, 90) && close_to(l[3].fps, 72) && close_to(l[3].display_hz, 144) && close_to(l[4].fps, 60) && close_to(l[4].display_hz, 120));
     ThermalGovernor g;
     g.reset(l, 2);
     double t = run(g, 0, 100, 95, 0.7f, 0);
