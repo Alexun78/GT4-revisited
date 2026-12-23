@@ -222,8 +222,8 @@ shows which renderer the app chose.
   levels in the game options. See *Your music* below to add songs.
 - *Controls* covers both players, controller input while another window is active and Xbox controller
   support on Windows.
-- *Views & replays* controls the available views, camera shake and custom cameras. You can select a
-  replay pause mode and adjust heat haze, vignette, motion blur and depth of field. These changes apply
+- *Views & replays* controls the available views, camera shake and custom cameras. You can select how much of
+  the picture the car may take in a replay's shots (*Car framing*), a replay pause mode and adjust heat haze, vignette, motion blur and depth of field. These changes apply
   at race start and when you resume a paused race.
 - *Disc & saves* shows the current disc and its release status. *Known release* means the disc ID, version,
   game program and archive indexes match a release the app recognizes. *Modified release* means the program
@@ -283,6 +283,9 @@ depth_of_field = high    ; off | standard | high
 [cameras]
 race_views = original    ; original | all
 in_car_shake = on        ; on | off
+replay_framing = original ; original (the game's lenses) | 80 | 65 | 50: a replay's car shots widened until the whole car takes at
+                         ; most that percent of the picture's width (any of 20 to 100; the 4:3 width every screen shows: on 16:9,
+                         ; 3/4 of it of the whole width); holding Triangle / Y still zooms in
 last_view =              ; the last race's view (written by the game; with race_views = all, the next race starts in it;
                          ; one of your cameras: 1000 + its id)
 preview_course =         ; the camera editor's course, car and paint: the last race's (written by the game)

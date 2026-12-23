@@ -3890,6 +3890,8 @@ public:
     }
     // [cameras] race_views: the game's three views, or ours as well; in_car_shake.
     void set_view_options(bool all, bool shake) { all_views_ = all, camera_.set_shake(shake); }
+    // [cameras] replay_framing: the car's share of a replay shot's width at most, 0 the original (ReplayCamera::set_framing).
+    void set_replay_framing(float share) { replay_camera_.set_framing(share); }
     // Looking aside: the controller's left and right views, and a free right stick.
     void set_look(bool left, bool right, float x, float y) { camera_.set_sideways(left, right), camera_.set_stick(x, y); }
 
@@ -4300,6 +4302,7 @@ public:
     // view their cuts leave alone: the camera still moves between steps with the cars, and no dissolve.
     void step_tv(const race::CarState& car, size_t index = 0) {
         const render::Mat4 body = world_->visual(index).body_matrix(car);
+        replay_camera_.set_car_box(world_->visual(index).bounds_min(), world_->visual(index).bounds_max());
         tv_valid_ = replay_camera_.pose(replay_script_, car, body, tv_pose_, [&](const render::Mat4& view) { return world_->nearest_depth(index, car, view); });
         const bool shown = !(viewing() && view_.ride_on());
         view_cut_ = view_cut_ || (shown && (replay_camera_.cut() || tv_valid_ != tv_prev_valid_));
@@ -5864,6 +5867,7 @@ public:
         if (race_) {
             const auto word = [&](const char* key, const char* otherwise) { return gt3r::to_lower(app.config().get("cameras", key).value_or(otherwise)); };
             race_->set_view_options(word("race_views", "original") == "all", word("in_car_shake", "on") != "off");
+            race_->set_replay_framing(race::replay_framing_share(word("replay_framing", "original")));
         }
         if (race_) race_->set_lap_named(settings_.display.config), race_->age_notice(dt);
         gt4_photo_pause_ = gt3r::to_lower(app.config().get("replays", "gt4_photo_pause").value_or("on")) != "off";

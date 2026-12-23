@@ -277,12 +277,44 @@ bool ReplayCamera::pose(const ReplayScript& script, const CarState& car, const r
     out.view.m = {right.x, upv.x, -dir.x, 0, right.y, upv.y, -dir.y, 0, right.z, upv.z, -dir.z, 0,
                   -render::dot(right, raw.eye), -render::dot(upv, raw.eye), render::dot(dir, raw.eye), 1};
     out.fov = shown * kPi / 180;
+    // [cameras] replay_framing: a car shot's lens widened as far as the car's box needs, then the player's zoom.
+    if (car_shot && frame_share_ > 0 && car_hi_.x > car_lo_.x) {
+        std::array<RVec, 8> corners;
+        for (int k = 0; k < 8; ++k)
+            corners[size_t(k)] = out.view.transform_point(body.transform_point({k & 1 ? car_hi_.x : car_lo_.x, k & 2 ? car_hi_.y : car_lo_.y, k & 4 ? car_hi_.z : car_lo_.z}));
+        out.fov = framed_lens(lens_.x, frame_share_, corners) / zoom * kPi / 180;
+    }
     out.body_hidden = false;
     // Its focus: the car's nearest point and 0.7 m, as far as it is found, no nearer than the lens allows (0x37C800).
     out.haze = r.haze, out.depth_of_field = r.depth_of_field, out.f_number = r.aperture;
     const float sharp = (nearest ? nearest(out.view) : render::length(RVec{body.at(0, 3), body.at(1, 3), body.at(2, 3)} - raw.eye)) + 0.7f;
     out.focus = std::max(std::clamp(sharp * std::clamp(pull_.step(2), 0.0f, 1.0f), 0.001f, 100000.0f), least_focus(lens_.x));
     return true;
+}
+
+float framed_lens(float lens, float share, const std::array<RVec, 8>& corners) {
+    if (!(share > 0)) return lens;
+    constexpr float kWidest = 100, kShown = 426.6667f / 293.1175f; // (shown_angle's widening)
+    float left = 1e9f, right = -1e9f, high = 0;
+    for (const RVec& c : corners) {
+        if (-c.z < 0.05f) return std::max(lens, kWidest);
+        const float x = c.x / -c.z, y = std::abs(c.y) / -c.z;
+        left = std::min(left, x), right = std::max(right, x), high = std::max(high, y);
+    }
+    // (the picture's half width, a tangent: the box's width over twice the share, and the box inside across and up)
+    const float half = std::max({(right - left) / (2 * std::min(share, 1.0f)), -left, right, high / 0.75f});
+    return std::clamp(2 * std::atan(half / kShown) * 180 / kPi, lens, std::max(lens, kWidest));
+}
+
+float replay_framing_share(std::string_view word) {
+    if (!word.empty() && word.back() == '%') word.remove_suffix(1);
+    if (word.empty() || word.size() > 3) return 0;
+    int percent = 0;
+    for (char c : word) {
+        if (c < '0' || c > '9') return 0;
+        percent = percent * 10 + (c - '0');
+    }
+    return percent >= 20 && percent <= 100 ? float(percent) / 100 : 0.0f;
 }
 
 bool shot_pose(const ReplayRecord& r, float t, const render::Mat4* car_body, ViewPose& out, bool aimed) {

@@ -8,6 +8,7 @@
 
 #include <array>
 #include <functional>
+#include <string_view>
 #include <vector>
 
 namespace gt4r::race {
@@ -118,6 +119,10 @@ public:
     bool pose(const ReplayScript& script, const CarState& car, const gt3r::render::Mat4& body, ViewPose& out, const std::function<float(const gt3r::render::Mat4& view)>& nearest = {});
     // The replay's zoom (held Triangle: 1 to 4), for the shots to come.
     void set_zoom(float zoom) { zoom_ = zoom; }
+    // [cameras] replay_framing: the car's share of the picture's width at most (framed_lens), 0 the original lenses; the
+    // car's box in its model's frame (CarVisual::bounds_min, bounds_max).
+    void set_framing(float share) { frame_share_ = share; }
+    void set_car_box(const gt3r::render::Vec3& lo, const gt3r::render::Vec3& hi) { car_lo_ = lo, car_hi_ = hi; }
     const ReplayRecord* record() const { return record_; }
     // The step's shot is its first (after another shot, or after reset()): the pose does not go on from the last step's.
     bool cut() const { return first_; }
@@ -129,6 +134,8 @@ private:
     bool cut_ = true, first_ = false;
     float cut_dissolve_ = 0;
     float zoom_ = 1;
+    float frame_share_ = 0;
+    gt3r::render::Vec3 car_lo_{}, car_hi_{};
     float roll_scale_ = 1;
     AimDamper yaw_, pitch_;
     CameraSpring lens_{100, 20, 0, -150, 100}, across_{70, 20, 2, -150, 150}, up_{70, 20, 2, -150, 150}, roll_{300, 40, 0, -150, 150};
@@ -136,6 +143,16 @@ private:
     CameraSpring follow_[2] = {{50, 20, 1.5f, -100, 100}, {50, 20, 1.5f, -100, 100}};
     u32 seed_ = 0x2545F491u;
 };
+
+// [cameras] replay_framing: the lens (the program's degrees, as a shot's) at which a car's box takes at most `share` of
+// the picture's width, and none of it is outside the picture. `corners`: the box's corners in the view (x right, y up, -z
+// ahead). The width is what shown_angle shows across a 4:3 picture, the part of the picture every screen shows (a wider screen
+// adds to its sides: on 16:9 the car takes 3/4 of `share` of the whole width); the height is 3/4 of it. Never narrower than
+// `lens`, never wider than the shots' widest, 100 degrees (a corner beside or behind the eye: that).
+float framed_lens(float lens, float share, const std::array<gt3r::render::Vec3, 8>& corners);
+// [cameras] replay_framing's word: original (or anything else not a share) 0; a percent of the width, 20 to 100 ("65", "65%"),
+// that share.
+float replay_framing_share(std::string_view word);
 
 // A shot at its progress t (0..1): for a car shot `car_body` is the car's body frame; without one
 // the shot's own curves are used throughout. `aimed`: the target's place in the picture (its offsets

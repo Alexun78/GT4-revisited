@@ -906,6 +906,77 @@ TEST(replay_camera_another_car) {
     CHECK(cam.pose(s, b, at_b, r) && cam.cut());
 }
 
+// [cameras] replay_framing: a car shot's lens widened until the car's box takes the share asked of the picture's width as
+// it is shown (the 4:3 width shown_angle gives), the whole box inside; "original" the shots as they were, to the bit.
+TEST(replay_framing) {
+    CHECK(race::replay_framing_share("original") == 0 && race::replay_framing_share("") == 0 && race::replay_framing_share("wide") == 0);
+    CHECK(race::replay_framing_share("80") == 0.8f && race::replay_framing_share("65%") == 0.65f && race::replay_framing_share("50") == 0.5f);
+    CHECK(race::replay_framing_share("10") == 0 && race::replay_framing_share("101") == 0 && race::replay_framing_share("-50") == 0);
+
+    // (the box's share of the shown width at a program lens of `lens` degrees, and whether it is all inside the picture)
+    using Corners = std::array<gt3r::render::Vec3, 8>;
+    const auto box = [](gt3r::render::Vec3 lo, gt3r::render::Vec3 hi) {
+        Corners c;
+        for (int k = 0; k < 8; ++k) c[size_t(k)] = {k & 1 ? hi.x : lo.x, k & 2 ? hi.y : lo.y, k & 4 ? hi.z : lo.z};
+        return c;
+    };
+    const auto share = [](const Corners& c, float lens, bool& inside) {
+        const float half = std::tan(race::shown_angle(lens * 3.14159265f / 180) / 2);
+        float left = 1e9f, right = -1e9f;
+        inside = true;
+        for (const auto& p : c) {
+            const float x = p.x / -p.z, y = p.y / -p.z;
+            left = std::min(left, x), right = std::max(right, x);
+            inside = inside && std::fabs(x) <= half * 1.0001f && std::fabs(y) <= 0.75f * half * 1.0001f;
+        }
+        return (right - left) / (2 * half);
+    };
+    bool inside = false;
+    // A car 4.6 m long seen from its side 12 m away, in the middle: the lens of 12 degrees widened until it takes the share.
+    const Corners side = box({-2.3f, -0.6f, -12.9f}, {2.3f, 0.7f, -11.1f});
+    CHECK(share(side, 12, inside) > 0.9f && !inside);
+    for (float s : {0.8f, 0.65f, 0.5f}) {
+        const float lens = race::framed_lens(12, s, side);
+        CHECK(lens > 12 && std::fabs(share(side, lens, inside) - s) < 1e-3f && inside);
+    }
+    // Already small enough: the shot's own lens; no share: the same.
+    CHECK(race::framed_lens(60, 0.8f, side) == 60 && race::framed_lens(20, 0, side) == 20);
+    // Off to a side: in the picture whole, its share no more than asked.
+    const Corners aside = box({3.0f, -0.6f, -12.9f}, {7.6f, 0.7f, -11.1f});
+    const float wide = race::framed_lens(20, 0.8f, aside);
+    CHECK(share(aside, wide, inside) <= 0.8f + 1e-3f && inside);
+    // A corner beside or behind the eye: the widest lens.
+    CHECK(race::framed_lens(20, 0.5f, box({-1, -1, -3}, {1, 1, 1})) == 100);
+
+    // Through the replay camera: the first shot (a 30 degree lens from (10, 2, 0)) on a car side on 8 m away.
+    const race::ReplayScript s = race::ReplayScript::parse(two_shot_script());
+    race::CarState car;
+    car.course_v = 100, car.lap = -1;
+    gt3r::render::Mat4 body;
+    body.at(0, 3) = 10, body.at(1, 3) = 0, body.at(2, 3) = -8;
+    const gt3r::render::Vec3 lo{-2.3f, 0, -0.9f}, hi{2.3f, 1.3f, 0.9f};
+    race::ReplayCamera plain, original, framed;
+    original.set_car_box(lo, hi), original.set_framing(0);
+    framed.set_car_box(lo, hi), framed.set_framing(0.5f);
+    for (int step = 0; step < 30; ++step) {
+        race::ViewPose a, b, c;
+        CHECK(plain.pose(s, car, body, a) && original.pose(s, car, body, b) && framed.pose(s, car, body, c));
+        CHECK(std::memcmp(a.view.m.data(), b.view.m.data(), sizeof(a.view.m)) == 0 && a.fov == b.fov && a.focus == b.focus);
+        CHECK(std::fabs(a.fov - 30 * 3.14159265f / 180) < 1e-5f);
+        // (the same aim; only the lens wider)
+        CHECK(std::memcmp(a.view.m.data(), c.view.m.data(), sizeof(a.view.m)) == 0 && c.fov > a.fov);
+        Corners seen;
+        for (int k = 0; k < 8; ++k)
+            seen[size_t(k)] = c.view.transform_point(body.transform_point({k & 1 ? hi.x : lo.x, k & 2 ? hi.y : lo.y, k & 4 ? hi.z : lo.z}));
+        CHECK(std::fabs(share(seen, c.fov * 180 / 3.14159265f, inside) - 0.5f) < 1e-3f && inside);
+    }
+    // Triangle / Y held: the zoom on the widened lens (by its factor, the aim's dip with it).
+    race::ViewPose wide_pose, zoomed;
+    CHECK(framed.pose(s, car, body, wide_pose));
+    framed.set_zoom(2);
+    CHECK(framed.pose(s, car, body, zoomed) && std::fabs(zoomed.fov - wide_pose.fov / 2) < 0.05f * wide_pose.fov);
+}
+
 TEST(replay_script_disc) {
     if (test::discs().empty()) SKIP("set GT4R_DISC");
     size_t scripts = 0, records = 0, covered = 0, asked = 0, backward = 0, focused = 0, hazy = 0;

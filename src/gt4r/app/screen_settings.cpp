@@ -758,6 +758,10 @@ private:
         config_row(app, "Camera shake", "cameras", "in_car_shake", {{"off", "Off"}, {"on", "Original"}}, "on");
         your_cameras(app, cams);
         rows_.heading("Replays");
+        // (screen_race.cpp: a car shot's lens widened until the whole car takes at most so much of the picture's width; holding
+        // Triangle / Y still zooms in from there. race::framed_lens.)
+        config_row(app, "Car framing", "cameras", "replay_framing",
+                   {{"original", "Original"}, {"80", "Car up to 80%"}, {"65", "Car up to 65%"}, {"50", "Car up to 50%"}}, "original");
         // (screen_race.cpp: on, the Replay Theater's and the photo drive's Select opens Gran Turismo 4's own photo pause, as the
         // original; off, it holds the replay still as every other replay's does, with our photo mode and the video export.)
         config_row(app, "Replay pause", "replays", "gt4_photo_pause", {{"on", "Original photo mode"}, {"off", "Photo mode and video export"}}, "on");

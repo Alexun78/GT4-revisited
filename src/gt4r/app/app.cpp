@@ -296,6 +296,7 @@ bool App::init(int argc, char** argv) {
             config_.set("video", "menu_models", "screen");
             config_.set("cameras", "race_views", "all");
             config_.set("cameras", "in_car_shake", "on");
+            config_.set("cameras", "replay_framing", "original");
             config_.set("audio", "voices", "");
             config_.set("audio", "interpolation", "");
             // The music (GT4's [music], not the engine profile's [options]): the game's own pieces from the list's start, or none.
