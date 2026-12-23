@@ -283,9 +283,10 @@ car_detail = auto        ; auto (the benchmark's, else original) | original (the
 generate_mod_lods = off  ; on: simpler far models made for detailed .glb mod cars without their own (car_detail original, high)
 draw_distance = original ; original (the game's visibility lists and far plane) | unlimited (full course scenery, proxies filtered)
 showroom_wheels = on     ; on | off (phones and tablets: off)
-heat_haze = off          ; on | off (replays, as the three below)
+heat_haze = off          ; on | off (replays, as the four below)
 replay_vignette = on     ; on | off
 replay_trail = on        ; on | off
+replay_effects_size = full ; full | 75 | 50 | 25 | ps2x2 | ps2: the trail's picture at that share of the screen (ps2x2, ps2: at most 1280 x 896, 640 x 448 pixels) and the vignette one sample a pixel; lighter on large phone and tablet screens
 depth_of_field = high    ; off | standard | high
 [cameras]
 race_views = original    ; original | all

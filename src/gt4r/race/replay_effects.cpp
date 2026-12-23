@@ -85,6 +85,9 @@ ReplayEffectSettings ReplayEffectSettings::load(const gt3r::IniDocument& config)
     const std::string mb = word("replay_trail", "on");
     s.motion_blur = mb == "off" ? MotionBlur::Off : mb == "trail" ? MotionBlur::Trail : MotionBlur::Shutter;
     s.trail = s.motion_blur != MotionBlur::Off;
+    const std::string size = word("replay_effects_size", "full");
+    s.effects_share = size == "75" ? 0.75f : size == "50" ? 0.5f : size == "25" ? 0.25f : 1.0f;
+    s.effects_cap = size == "ps2x2" ? kEffectsCapPs2x2 : size == "ps2" ? kEffectsCapPs2 : 0;
     const std::string dof = word("depth_of_field", "high");
     s.depth_of_field = dof == "off" ? DepthOfField::Off : dof == "standard" ? DepthOfField::Standard : DepthOfField::High;
     const std::string ls = word("lighting_shading", "original");
@@ -107,6 +110,12 @@ std::string describe(const ReplayEffectSettings& s) {
     const std::string trail_s = s.motion_blur == M::Off ? "off" : s.motion_blur == M::Trail ? "trail" : "on";
     std::string out = "heat_haze " + on(s.haze) + ", replay_vignette " + on(s.vignette) + ", replay_trail " + trail_s + ", depth_of_field " +
                       (s.depth_of_field == D::Off ? "off" : s.depth_of_field == D::Standard ? "standard" : "high");
+    if (s.effects_cap > 0 || s.effects_share < 1.0f)
+        out += std::string(", replay_effects_size ") + (s.effects_cap == ReplayEffectSettings::kEffectsCapPs2x2 ? "ps2x2"
+                                                        : s.effects_cap > 0               ? "ps2"
+                                                        : s.effects_share > 0.6f          ? "75"
+                                                        : s.effects_share > 0.3f          ? "50"
+                                                                                           : "25");
     if (s.lighting_shading != L::Original)
         out += std::string(", lighting_shading ") + (s.lighting_shading == L::Hdr ? "hdr" : "full");
     if (s.ray_tracing != R::Off)
@@ -126,6 +135,8 @@ void ReplayEffects::setup(const gt3r::race::SunParams& env) {
 }
 
 void ReplayEffects::apply(gt3r::render::DrawOptions& o, const ViewPose& pose, const gt3r::render::Mat4& proj, const EffectView& view, const ReplayEffectSettings& s, float far_clip) {
+    // [video] replay_effects_size: the trail's picture and the vignette's pass (full: 1 and 0, the game's own size).
+    o.effects_share = s.effects_share, o.effects_cap = s.effects_cap;
     if (view.several) return;
     // The haze is asked for by the camera alone (0x33F568: flag 0x2000 and Env0 bit 5); only the replay script's shots have it.
     haze_batch_.clear();

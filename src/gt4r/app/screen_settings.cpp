@@ -775,6 +775,9 @@ private:
                    {{"off", "Off"}, {"trail", "Original trail"}, {"on", "Shutter blur"}}, "on");
         if (!full_lighting && gt3r::to_lower(app.config().get("video", "replay_trail").value_or("on")) == "on")
             rows_.rows.back().tag = "Using original trail without full lighting";
+        // (the trail's picture and the vignette's pass smaller than the screen: lighter on a large phone or tablet screen)
+        config_row(app, "Trail & vignette size", "video", "replay_effects_size",
+                   {{"full", "Full"}, {"75", "75%"}, {"50", "50%"}, {"25", "25%"}, {"ps2x2", "Twice the PS2 (1280 x 896)"}, {"ps2", "PS2 (640 x 448)"}}, "full");
         config_row(app, "Depth of field", "video", "depth_of_field", {{"off", "Off"}, {"standard", "Standard"}, {"high", "High"}}, "high");
         if (full_lighting && gt3r::to_lower(app.config().get("video", "depth_of_field").value_or("high")) != "off")
             rows_.rows.back().tag = "optical bokeh";

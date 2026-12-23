@@ -22,6 +22,11 @@ namespace gt4r::race {
 // The player's choices ([video] of config.ini):
 //   heat_haze = on | off (default off: sharp pictures show its lenses slide)
 //   replay_vignette = on | off (default on)
+//   replay_effects_size = full | 75 | 50 | 25 | ps2x2 | ps2 (default full): full, the trail and the vignette as the game
+//       draws them, at the picture's size; 75, 50, 25, the trail's picture at that percentage of the picture's width and
+//       height, and the vignette's pass one sample a pixel; ps2x2 and ps2 likewise with the trail's picture of at most
+//       1280 x 896 or 640 x 448 pixels (twice and once the PS2's frame) at the screen's shape, never larger than it
+//       (render::DrawOptions::effects_share and effects_cap)
 //   replay_trail = off | trail | on (default on): trail, the trail as the game draws it; on, with Full lighting a
 //       shutter blur from each pixel's motion in its place (not in the driver's own views), else the trail
 //   depth_of_field = off | standard | high (default high); with Full lighting drawn as a bokeh depth of field
@@ -35,6 +40,10 @@ struct ReplayEffectSettings {
     enum class LightingShading { Original, Hdr, Full } lighting_shading = LightingShading::Original;
     enum class RayTracing { Off, Shadows, Standard, Full } ray_tracing = RayTracing::Off;
     enum class TireSpray { Original, Volumetric } tire_spray = TireSpray::Original;
+    // [video] replay_effects_size as render::DrawOptions::effects_share and effects_cap: 1 and 0, full, as the game.
+    float effects_share = 1.0f;
+    int effects_cap = 0;
+    static constexpr int kEffectsCapPs2x2 = 1280 * 896, kEffectsCapPs2 = 640 * 448; // (ps2x2, ps2)
     bool operator==(const ReplayEffectSettings&) const = default;
     static ReplayEffectSettings load(const gt3r::IniDocument& config);
 

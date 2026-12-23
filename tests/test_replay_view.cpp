@@ -14,6 +14,7 @@
 #include "test_framework.h"
 
 #include <cmath>
+#include <utility>
 
 using namespace gt4r;
 
@@ -249,6 +250,69 @@ TEST(replay_effects_gates) {
     full.motion_blur = race::ReplayEffectSettings::MotionBlur::Off;
     fx.apply(replay_nodof, pose, proj, v, full, 5000);
     CHECK(!replay_nodof.cinema.bokeh_dof && !replay_nodof.cinema.motion_blur && !replay_nodof.dof.on);
+}
+
+// [video] replay_effects_size: full (the default, and any word not known) leaves the trail and the vignette as the game
+// draws them; the other sizes reach DrawOptions, and the trail's picture is that share of the picture, or at most the cap.
+TEST(replay_effects_size) {
+    using S = race::ReplayEffectSettings;
+    using gt3r::render::View3D;
+    gt3r::IniDocument d;
+    const S full = S::load(d);
+    CHECK(full.effects_share == 1.0f && full.effects_cap == 0);
+    CHECK(full == S{});
+    gt3r::render::DrawOptions as_game, sized;
+    CHECK(!View3D::small_effects(as_game));
+    race::ReplayEffects fx;
+    gt3r::race::SunParams env;
+    env.has_env = true, env.vignette = true, env.vignette_outer = 420, env.vignette_inner = 200;
+    fx.setup(env);
+    race::ViewPose pose;
+    race::EffectView v;
+    v.replay = true;
+    fx.apply(as_game, pose, {}, v, full, 5000);
+    CHECK(as_game.vignette && as_game.effects_share == 1.0f && as_game.effects_cap == 0 && !View3D::small_effects(as_game));
+    for (const char* word : {"full", "FULL", "half", "100", ""}) {
+        d.set("video", "replay_effects_size", word);
+        CHECK(S::load(d) == full);
+        CHECK_EQ(race::describe(S::load(d)), race::describe(full));
+    }
+
+    struct Size {
+        const char* word;
+        float share;
+        int cap;
+    };
+    for (const Size& z : {Size{"75", 0.75f, 0}, Size{"50", 0.5f, 0}, Size{"25", 0.25f, 0}, Size{"ps2x2", 1.0f, 1280 * 896},
+                          Size{"ps2", 1.0f, 640 * 448}}) {
+        d.set("video", "replay_effects_size", z.word);
+        const S s = S::load(d);
+        CHECK(s.effects_share == z.share && s.effects_cap == z.cap);
+        CHECK(race::describe(s).find(std::string("replay_effects_size ") + z.word) != std::string::npos);
+        fx.apply(sized, pose, {}, v, s, 5000);
+        CHECK(sized.effects_share == z.share && sized.effects_cap == z.cap && View3D::small_effects(sized));
+    }
+
+    // The trail's picture, for a OnePlus Pad 4's screen (3392 x 2400) and smaller ones.
+    const auto size_of = [](float share, int cap, int pw, int ph) {
+        gt3r::render::DrawOptions o;
+        o.effects_share = share, o.effects_cap = cap;
+        int w = 0, h = 0;
+        View3D::small_effects_size(o, pw, ph, w, h);
+        return std::pair<int, int>{w, h};
+    };
+    CHECK(size_of(0.75f, 0, 3392, 2400) == std::make_pair(2544, 1800));
+    CHECK(size_of(0.5f, 0, 3392, 2400) == std::make_pair(1696, 1200));
+    CHECK(size_of(0.25f, 0, 3392, 2400) == std::make_pair(848, 600));
+    CHECK(size_of(0.25f, 0, 1920, 1080) == std::make_pair(480, 270));
+    for (const int cap : {1280 * 896, 640 * 448}) {
+        const auto [w, h] = size_of(1.0f, cap, 3392, 2400);
+        CHECK(w * h <= cap && w * h > cap * 99 / 100);           // at most the cap, and nearly all of it
+        CHECK_NEAR(double(w) / h, 3392.0 / 2400.0, 0.01);         // at the screen's shape
+    }
+    CHECK(size_of(1.0f, 640 * 448, 640, 448) == std::make_pair(640, 448)); // never larger than the picture
+    CHECK(size_of(1.0f, 640 * 448, 320, 224) == std::make_pair(320, 224));
+    CHECK(size_of(1.0f, 1280 * 896, 1280, 720) == std::make_pair(1280, 720));
 }
 
 // Looking aside and the in-car view's shake.
