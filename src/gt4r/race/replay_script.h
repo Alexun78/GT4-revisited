@@ -120,7 +120,8 @@ public:
     // The replay's zoom (held Triangle: 1 to 4), for the shots to come.
     void set_zoom(float zoom) { zoom_ = zoom; }
     // [cameras] replay_framing: the car's share of the picture's width at most (framed_lens), 0 the original lenses; the
-    // car's box in its model's frame (CarVisual::bounds_min, bounds_max).
+    // car's box in its model's frame (CarVisual::bounds_min, bounds_max). The widening is taken at once at a cut and then
+    // moves at most 45 degrees a second; where no lens up to the widest holds the whole car it stays as it was.
     void set_framing(float share) { frame_share_ = share; }
     void set_car_box(const gt3r::render::Vec3& lo, const gt3r::render::Vec3& hi) { car_lo_ = lo, car_hi_ = hi; }
     const ReplayRecord* record() const { return record_; }
@@ -136,6 +137,9 @@ private:
     float zoom_ = 1;
     float frame_share_ = 0;
     gt3r::render::Vec3 car_lo_{}, car_hi_{};
+    // The widening over the shot's lens, degrees: at most 45 a second, and on from the last step's while framing_.
+    CameraSpring widen_{30, 11, 45, -45, 45};
+    bool framing_ = false;
     float roll_scale_ = 1;
     AimDamper yaw_, pitch_;
     CameraSpring lens_{100, 20, 0, -150, 100}, across_{70, 20, 2, -150, 150}, up_{70, 20, 2, -150, 150}, roll_{300, 40, 0, -150, 150};
@@ -143,6 +147,9 @@ private:
     CameraSpring follow_[2] = {{50, 20, 1.5f, -100, 100}, {50, 20, 1.5f, -100, 100}};
     u32 seed_ = 0x2545F491u;
 };
+
+// The replay shots' widest lens, the program's degrees (the scripts' own widest).
+constexpr float kWidestLens = 100;
 
 // [cameras] replay_framing: the lens (the program's degrees, as a shot's) at which a car's box takes at most `share` of
 // the picture's width, and none of it is outside the picture. `corners`: the box's corners in the view (x right, y up, -z

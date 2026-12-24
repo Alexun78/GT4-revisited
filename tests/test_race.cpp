@@ -783,6 +783,7 @@ TEST(car_spec_disc) {
 // --- Replay cameras ---
 
 #include "gt4r/race/replay_script.h"
+#include "gt4r/sim/step_rate.h"
 
 namespace {
 
@@ -975,6 +976,40 @@ TEST(replay_framing) {
     CHECK(framed.pose(s, car, body, wide_pose));
     framed.set_zoom(2);
     CHECK(framed.pose(s, car, body, zoomed) && std::fabs(zoomed.fov - wide_pose.fov / 2) < 0.05f * wide_pose.fov);
+
+    // A close pass: the car goes by just under the eye at 8 m/s. The solve alone opens the lens to the widest as the car
+    // comes under it; the camera's lens moves at most 45 degrees a second, and has not reached the widest by then.
+    race::ReplayCamera pass;
+    pass.set_car_box(lo, hi), pass.set_framing(0.5f);
+    const float hz = float(sim::StepRate::current().hz);
+    float last = 0, at_unframable = -1;
+    for (int step = 0; step < int(1.5f * hz); ++step) {
+        body.at(0, 3) = 11.5f, body.at(2, 3) = -12 + 8 * float(step) / hz;
+        race::ViewPose p;
+        CHECK(pass.pose(s, car, body, p));
+        const float deg = p.fov * 180 / 3.14159265f;
+        if (step > 0) CHECK(std::fabs(deg - last) <= 45 / hz + 1e-3f);
+        last = deg;
+        Corners seen;
+        for (int k = 0; k < 8; ++k)
+            seen[size_t(k)] = p.view.transform_point(body.transform_point({k & 1 ? hi.x : lo.x, k & 2 ? hi.y : lo.y, k & 4 ? hi.z : lo.z}));
+        if (race::framed_lens(30, 0.5f, seen) >= race::kWidestLens) {
+            if (at_unframable < 0) at_unframable = deg;
+            CHECK(std::fabs(deg - at_unframable) < 1e-3f);
+        } else {
+            at_unframable = -1;
+        }
+    }
+    CHECK(at_unframable > 30 && at_unframable < race::kWidestLens - 1);
+    // A cut (here after reset()) takes the framing at once: the car side on 8 m ahead at the asked share on the first step.
+    pass.reset();
+    body.at(0, 3) = 10, body.at(2, 3) = -8;
+    race::ViewPose cut_pose;
+    CHECK(pass.pose(s, car, body, cut_pose) && pass.cut());
+    Corners at_cut;
+    for (int k = 0; k < 8; ++k)
+        at_cut[size_t(k)] = cut_pose.view.transform_point(body.transform_point({k & 1 ? hi.x : lo.x, k & 2 ? hi.y : lo.y, k & 4 ? hi.z : lo.z}));
+    CHECK(std::fabs(share(at_cut, cut_pose.fov * 180 / 3.14159265f, inside) - 0.5f) < 1e-3f && inside);
 }
 
 TEST(replay_script_disc) {

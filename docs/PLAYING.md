@@ -222,9 +222,16 @@ shows which renderer the app chose.
   levels in the game options. See *Your music* below to add songs.
 - *Controls* covers both players, controller input while another window is active and Xbox controller
   support on Windows.
-- *Views & replays* controls the available views, camera shake and custom cameras. You can select how much of
-  the picture the car may take in a replay's shots (*Car framing*), a replay pause mode and adjust heat haze, vignette, motion blur and depth of field. These changes apply
-  at race start and when you resume a paused race.
+- *Views & replays* controls the available views, camera shake and custom cameras. Under *Replays*:
+  - *Car framing* sets how much of the picture the car may take in the course's replay shots that follow it.
+    *Original* keeps the game's lenses. *Car up to 80%*, *65%* and *50%* widen a shot's lens until the whole car fits
+    in that share of the width. The lens opens and closes gradually as the car comes close, and a shot that starts
+    on a close car starts already widened. When the car passes right beside or under the camera, the lens stays as it was.
+    Holding Triangle / Y still zooms in.
+  - *Replay pause* chooses what Select opens in the Replay Theater and the photo drive.
+  - *Heat haze*, *Vignette*, *Motion blur* and *Depth of field* turn the replays' picture effects on or off.
+
+  These changes apply at race start and when you resume a paused race.
 - *Disc & saves* shows the current disc and its release status. *Known release* means the disc ID, version,
   game program and archive indexes match a release the app recognizes. *Modified release* means the program
   or an index differs for a recognized ID and version. *Unknown release* means the app has no match.
@@ -285,7 +292,8 @@ race_views = original    ; original | all
 in_car_shake = on        ; on | off
 replay_framing = original ; original (the game's lenses) | 80 | 65 | 50: a replay's car shots widened until the whole car takes at
                          ; most that percent of the picture's width (any of 20 to 100; the 4:3 width every screen shows: on 16:9,
-                         ; 3/4 of it of the whole width); holding Triangle / Y still zooms in
+                         ; 3/4 of it of the whole width); the lens changes by at most 45 degrees a second, and holds while the
+                         ; car is too close to fit; holding Triangle / Y still zooms in
 last_view =              ; the last race's view (written by the game; with race_views = all, the next race starts in it;
                          ; one of your cameras: 1000 + its id)
 preview_course =         ; the camera editor's course, car and paint: the last race's (written by the game)

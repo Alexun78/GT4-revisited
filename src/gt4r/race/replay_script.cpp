@@ -282,8 +282,17 @@ bool ReplayCamera::pose(const ReplayScript& script, const CarState& car, const r
         std::array<RVec, 8> corners;
         for (int k = 0; k < 8; ++k)
             corners[size_t(k)] = out.view.transform_point(body.transform_point({k & 1 ? car_hi_.x : car_lo_.x, k & 2 ? car_hi_.y : car_lo_.y, k & 4 ? car_hi_.z : car_lo_.z}));
-        out.fov = framed_lens(lens_.x, frame_share_, corners) / zoom * kPi / 180;
+        // The widening (degrees over the shot's own lens) follows the solve through a slew-limited spring, so a close pass
+        // opens and closes the lens over a moment, not in a step; a cut takes it at once. A car the widest lens cannot
+        // hold (beside or behind the eye) leaves the widening where it was: the shot's own pass-by, not a 100 degree lens.
+        const float own = lens_.x, solved = framed_lens(own, frame_share_, corners);
+        const bool hold = own < kWidestLens && solved >= kWidestLens;
+        if (fresh || !framing_) widen_.reset(hold ? 0.0f : solved - own);
+        if (hold) widen_.reset(widen_.x);
+        const float widen = hold ? widen_.x : widen_.step(solved - own);
+        out.fov = std::clamp(own + widen, own, std::max(own, kWidestLens)) / zoom * kPi / 180;
     }
+    framing_ = car_shot && frame_share_ > 0 && car_hi_.x > car_lo_.x;
     out.body_hidden = false;
     // Its focus: the car's nearest point and 0.7 m, as far as it is found, no nearer than the lens allows (0x37C800).
     out.haze = r.haze, out.depth_of_field = r.depth_of_field, out.f_number = r.aperture;
@@ -294,7 +303,7 @@ bool ReplayCamera::pose(const ReplayScript& script, const CarState& car, const r
 
 float framed_lens(float lens, float share, const std::array<RVec, 8>& corners) {
     if (!(share > 0)) return lens;
-    constexpr float kWidest = 100, kShown = 426.6667f / 293.1175f; // (shown_angle's widening)
+    constexpr float kWidest = kWidestLens, kShown = 426.6667f / 293.1175f; // (shown_angle's widening)
     float left = 1e9f, right = -1e9f, high = 0;
     for (const RVec& c : corners) {
         if (-c.z < 0.05f) return std::max(lens, kWidest);
