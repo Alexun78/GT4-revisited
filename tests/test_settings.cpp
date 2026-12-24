@@ -63,6 +63,21 @@ TEST(settings_smoke_picture) {
     CHECK(Video::load(ini) == Video{});
 }
 
+// The Display page's choices: every one on a computer; on a phone or tablet not Full lighting, ray tracing or the volumetric
+// tire spray, unless it is the one in use (chosen, or Automatic's).
+TEST(settings_offered_on_display_page) {
+    for (const char* v : {"auto", "original", "hdr", "full"}) CHECK(offered_on_display_page("lighting_shading", v, "auto", false));
+    for (const char* v : {"auto", "off", "shadows", "standard", "full"}) CHECK(offered_on_display_page("ray_tracing", v, "off", false));
+    CHECK(offered_on_display_page("tire_spray", "volumetric", "original", false));
+    CHECK(offered_on_display_page("lighting_shading", "hdr", "original", true) && !offered_on_display_page("lighting_shading", "full", "original", true));
+    CHECK(offered_on_display_page("lighting_shading", "full", "full", true));
+    CHECK(offered_on_display_page("ray_tracing", "auto", "off", true) && offered_on_display_page("ray_tracing", "off", "off", true));
+    for (const char* v : {"shadows", "standard", "full"}) CHECK(!offered_on_display_page("ray_tracing", v, "off", true));
+    CHECK(offered_on_display_page("ray_tracing", "shadows", "shadows", true) && !offered_on_display_page("ray_tracing", "full", "shadows", true));
+    CHECK(!offered_on_display_page("tire_spray", "volumetric", "original", true) && offered_on_display_page("tire_spray", "volumetric", "volumetric", true));
+    CHECK(offered_on_display_page("msaa", "4", "1", true)); // (anti-aliasing and the rest: not this page's business)
+}
+
 // The cars' reflections: Automatic unless the config says pixel or triangle (the shared engine's words, render/car_reflections.h).
 TEST(settings_car_reflections) {
     CHECK(Video{}.car_reflections == CarReflections::Automatic);

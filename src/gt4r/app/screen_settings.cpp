@@ -428,23 +428,38 @@ private:
             const std::string ls_auto = app.automatic_value("lighting_shading", "original"), rt_auto = app.automatic_value("ray_tracing", "off");
             const char* ls_name = ls_auto == "full" ? "Automatic (Full)" : ls_auto == "hdr" ? "Automatic (HDR & bloom)" : "Automatic (Original)";
             const char* rt_name = rt_auto == "full" ? "Automatic (Full)" : rt_auto == "standard" ? "Automatic (Standard)" : rt_auto == "shadows" ? "Automatic (Shadows only)" : "Automatic (Off)";
+            // (a phone or tablet: not the choices that keep it far under 120 fps, settings::offered_on_display_page, but the one
+            // in use; a row left with nothing to choose not shown)
+            const bool mobile = gt3r::platform::is_mobile();
+            using Choices = std::vector<std::pair<std::string, std::string>>;
+            const auto offered = [&app, mobile](const char* key, const char* otherwise, const std::string& automatic, Choices all) {
+                std::string in_use = gt3r::to_lower(app.config().get("video", key).value_or(otherwise));
+                if (in_use == "auto") in_use = automatic;
+                std::erase_if(all, [&](const auto& o) { return !settings::offered_on_display_page(key, o.first, in_use, mobile); });
+                return all;
+            };
             config_row(app, "Lighting & shading", "video", "lighting_shading",
-                       {{"auto", ls_name}, {"original", "Original"}, {"hdr", "HDR & bloom"}, {"full", "Full"}}, "auto");
+                       offered("lighting_shading", "auto", ls_auto, {{"auto", ls_name}, {"original", "Original"}, {"hdr", "HDR & bloom"}, {"full", "Full"}}), "auto");
             PageRow& ls = rows_.rows.back();
             ls.enabled = cinema_ok;
             if (!note.empty()) ls.tag = note;
             const bool full_ls = app.effect_settings().use_full_lighting();
-            config_row(app, "Ray tracing", "video", "ray_tracing",
-                       {{"auto", rt_name}, {"off", "Off"}, {"shadows", "Shadows only"}, {"standard", "Standard"}, {"full", "Full"}}, "auto");
-            PageRow& rt = rows_.rows.back();
-            rt.enabled = cinema_ok && full_ls;
-            if (!note.empty()) rt.tag = note;
-            else if (!full_ls) rt.tag = "needs Full lighting";
-            config_row(app, "Tire spray & dust", "video", "tire_spray",
-                       {{"original", "Original"}, {"volumetric", "Volumetric"}}, "original");
-            PageRow& ts = rows_.rows.back();
-            ts.enabled = cinema_ok;
-            if (!note.empty()) ts.tag = note;
+            const Choices rt_options = offered("ray_tracing", "auto", rt_auto,
+                                               {{"auto", rt_name}, {"off", "Off"}, {"shadows", "Shadows only"}, {"standard", "Standard"}, {"full", "Full"}});
+            if (rt_options.size() > 2) { // (more than Automatic and Off)
+                config_row(app, "Ray tracing", "video", "ray_tracing", rt_options, "auto");
+                PageRow& rt = rows_.rows.back();
+                rt.enabled = cinema_ok && full_ls;
+                if (!note.empty()) rt.tag = note;
+                else if (!full_ls) rt.tag = "needs Full lighting";
+            }
+            const Choices ts_options = offered("tire_spray", "original", "original", {{"original", "Original"}, {"volumetric", "Volumetric"}});
+            if (ts_options.size() > 1) {
+                config_row(app, "Tire spray & dust", "video", "tire_spray", ts_options, "original");
+                PageRow& ts = rows_.rows.back();
+                ts.enabled = cinema_ok;
+                if (!note.empty()) ts.tag = note;
+            }
         }
         rows_.choice("Loading pages", {"Quick", "Original"}, !v.quick_loading, [set](size_t i) { set([&](auto& n) { n.quick_loading = i == 0; }); });
 
@@ -986,7 +1001,7 @@ private:
             a->save_config();
         });
         rows_.action("Data folder", app.data_dir(), "open folder", [this, a] { show(*a, a->data_dir()); });
-        rows_.action("Screenshots (F12)", "", "open folder", [this, a] {
+        rows_.action(gt3r::platform::is_mobile() ? "Screenshots" : "Screenshots (F12)", "", "open folder", [this, a] { // (no F12 on a phone or tablet)
             SDL_CreateDirectory((a->data_dir() + "screenshots").c_str());
             show(*a, a->data_dir() + "screenshots");
         });

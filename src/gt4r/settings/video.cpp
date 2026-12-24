@@ -58,6 +58,14 @@ const char* word(MenuCarStage s) { return s == MenuCarStage::Full ? "full" : s =
 bool smaller_smoke(SmokePicture s, bool mobile) { return s == SmokePicture::Smaller || (s == SmokePicture::Automatic && mobile); }
 bool smaller_menu_car_stage(MenuCarStage s, bool mobile) { return s == MenuCarStage::Smaller || (s == MenuCarStage::Automatic && mobile); }
 
+bool offered_on_display_page(const std::string& key, const std::string& value, const std::string& in_use, bool mobile) {
+    if (!mobile || value == in_use) return true;
+    if (key == "lighting_shading") return value != "full";
+    if (key == "ray_tracing") return value == "auto" || value == "off";
+    if (key == "tire_spray") return value != "volumetric";
+    return true;
+}
+
 Video Video::load(const gt3r::IniDocument& c) {
     Video v;
     v.fullscreen = flag(c, "fullscreen", v.fullscreen);

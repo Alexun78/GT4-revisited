@@ -77,6 +77,11 @@ bool smaller_smoke(SmokePicture s, bool mobile);
 // (smaller_menu_car_stage).
 enum class MenuCarStage { Automatic, Full, Smaller };
 bool smaller_menu_car_stage(MenuCarStage s, bool mobile);
+// A [video] choice offered on the Display page: every one on a computer; on a phone or tablet not those that keep it far under
+// 120 fps (a OnePlus Pad 4 at 3392 x 2400, 3D at 100%, the rest at its best: 120 fps; lighting_shading full 37.5,
+// ray_tracing shadows 35.7 and full 26.8 (with Full lighting), tire_spray volumetric 75.9), unless it is the one in use
+// (chosen, or Automatic's), so it can still be seen and turned back.
+bool offered_on_display_page(const std::string& key, const std::string& value, const std::string& in_use, bool mobile);
 
 // The cars' reflections weighted by the frame alpha per pixel or per triangle (the shared engine's render::CarReflections,
 // render/car_reflections.h). Automatic: per pixel on computers, per triangle on phones and tablets; without a stencil
