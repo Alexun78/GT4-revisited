@@ -294,6 +294,7 @@ bool App::init(int argc, char** argv) {
             config_.set("video", "texture_packs", "off");
             config_.set("video", "fps_resolution", "off");
             config_.set("video", "menu_models", "screen");
+            config_.set("video", "replay_effects_size", "full");
             config_.set("cameras", "race_views", "all");
             config_.set("cameras", "in_car_shake", "on");
             config_.set("audio", "voices", "");

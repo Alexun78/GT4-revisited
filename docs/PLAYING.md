@@ -286,7 +286,10 @@ showroom_wheels = on     ; on | off (phones and tablets: off)
 heat_haze = off          ; on | off (replays, as the four below)
 replay_vignette = on     ; on | off
 replay_trail = on        ; on | off
-replay_effects_size = full ; full | 75 | 50 | 25 | ps2x2 | ps2: the trail's picture at that share of the screen (ps2x2, ps2: at most 1280 x 896, 640 x 448 pixels) and the vignette one sample a pixel; lighter on large phone and tablet screens
+replay_effects_size = full ; full | 75 | 50 | 25 | ps2x2 | ps2 (Trail & vignette size; replays only): full draws the trail and
+                         ; vignette at the picture's size; 75, 50, 25 keep the trail's picture at that percent of the width and
+                         ; height; ps2x2 and ps2 at most 1280 x 896 and 640 x 448 pixels. Any size but full draws the vignette
+                         ; one sample a pixel (its edge not multisampled). Lighter on large phone and tablet screens
 depth_of_field = high    ; off | standard | high
 [cameras]
 race_views = original    ; original | all

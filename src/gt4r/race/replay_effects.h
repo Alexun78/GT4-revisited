@@ -26,7 +26,8 @@ namespace gt4r::race {
 //       draws them, at the picture's size; 75, 50, 25, the trail's picture at that percentage of the picture's width and
 //       height, and the vignette's pass one sample a pixel; ps2x2 and ps2 likewise with the trail's picture of at most
 //       1280 x 896 or 640 x 448 pixels (twice and once the PS2's frame) at the screen's shape, never larger than it
-//       (render::DrawOptions::effects_share and effects_cap)
+//       (render::DrawOptions::effects_share and effects_cap; in replays shown on the whole screen alone, never in a race
+//       or split screen)
 //   replay_trail = off | trail | on (default on): trail, the trail as the game draws it; on, with Full lighting a
 //       shutter blur from each pixel's motion in its place (not in the driver's own views), else the trail
 //   depth_of_field = off | standard | high (default high); with Full lighting drawn as a bokeh depth of field

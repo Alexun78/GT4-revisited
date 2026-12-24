@@ -135,8 +135,9 @@ void ReplayEffects::setup(const gt3r::race::SunParams& env) {
 }
 
 void ReplayEffects::apply(gt3r::render::DrawOptions& o, const ViewPose& pose, const gt3r::render::Mat4& proj, const EffectView& view, const ReplayEffectSettings& s, float far_clip) {
-    // [video] replay_effects_size: the trail's picture and the vignette's pass (full: 1 and 0, the game's own size).
-    o.effects_share = s.effects_share, o.effects_cap = s.effects_cap;
+    // [video] replay_effects_size: the trail's picture and the vignette's pass, in a replay's whole-screen view alone (below);
+    // races, split screen and linked screens keep the game's own size (1 and 0).
+    o.effects_share = 1, o.effects_cap = 0;
     if (view.several) return;
     // The haze is asked for by the camera alone (0x33F568: flag 0x2000 and Env0 bit 5); only the replay script's shots have it.
     haze_batch_.clear();
@@ -156,6 +157,7 @@ void ReplayEffects::apply(gt3r::render::DrawOptions& o, const ViewPose& pose, co
     o.cinema.motion_blur = s.use_shutter_blur() && view.replay;
     o.cinema.bokeh_dof = false;
     if (view.replay) {
+        o.effects_share = s.effects_share, o.effects_cap = s.effects_cap;
         if (s.depth_of_field != ReplayEffectSettings::DepthOfField::Off && pose.depth_of_field) {
             // (0x33E520: the lens of the camera's own aperture and 24 mm, focused no nearer than Env0 +0x938.)
             o.dof.on = true, o.dof.pyramid = s.depth_of_field == ReplayEffectSettings::DepthOfField::Standard;

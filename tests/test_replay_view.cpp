@@ -291,6 +291,14 @@ TEST(replay_effects_size) {
         CHECK(race::describe(s).find(std::string("replay_effects_size ") + z.word) != std::string::npos);
         fx.apply(sized, pose, {}, v, s, 5000);
         CHECK(sized.effects_share == z.share && sized.effects_cap == z.cap && View3D::small_effects(sized));
+        // A race's view, and a half or linked screen of a replay: the game's own size, even after a replay's options.
+        race::EffectView in_race, half = v;
+        half.several = true;
+        for (const race::EffectView& other : {in_race, half}) {
+            gt3r::render::DrawOptions o = sized;
+            fx.apply(o, pose, {}, other, s, 5000);
+            CHECK(o.effects_share == 1.0f && o.effects_cap == 0 && !View3D::small_effects(o));
+        }
     }
 
     // The trail's picture, for a OnePlus Pad 4's screen (3392 x 2400) and smaller ones.
