@@ -40,6 +40,7 @@
 #include <atomic>
 #include <cmath>
 #include <filesystem>
+#include <set>
 #include <thread>
 
 namespace gt4r {
@@ -208,6 +209,7 @@ private:
         if (page == page_) return;
         stop_preview(app);
         page_ = page, mod_.clear(), message_.clear(), song_list_ = false, bench_results_ = false, camera_page_ = 0;
+        offered_here_.clear();
         rows_.selected = 0, rows_.scroll.first = 0;
         on_tabs_ = keep_tabs;
         look_again_ = page == kMods || page == kDisc;
@@ -429,13 +431,17 @@ private:
             const char* ls_name = ls_auto == "full" ? "Automatic (Full)" : ls_auto == "hdr" ? "Automatic (HDR & bloom)" : "Automatic (Original)";
             const char* rt_name = rt_auto == "full" ? "Automatic (Full)" : rt_auto == "standard" ? "Automatic (Standard)" : rt_auto == "shadows" ? "Automatic (Shadows only)" : "Automatic (Off)";
             // (a phone or tablet: not the choices that keep it far under 120 fps, settings::offered_on_display_page, but the one
-            // in use; a row left with nothing to choose not shown)
+            // in use, and one offered since the page was opened, so that a row or a choice does not go from under the cursor; a
+            // row left with nothing to choose not shown)
             const bool mobile = gt3r::platform::is_mobile();
             using Choices = std::vector<std::pair<std::string, std::string>>;
-            const auto offered = [&app, mobile](const char* key, const char* otherwise, const std::string& automatic, Choices all) {
+            const auto offered = [this, &app, mobile](const char* key, const char* otherwise, const std::string& automatic, Choices all) {
                 std::string in_use = gt3r::to_lower(app.config().get("video", key).value_or(otherwise));
                 if (in_use == "auto") in_use = automatic;
-                std::erase_if(all, [&](const auto& o) { return !settings::offered_on_display_page(key, o.first, in_use, mobile); });
+                std::erase_if(all, [&](const auto& o) {
+                    return !settings::offered_on_display_page(key, o.first, in_use, mobile) && !offered_here_.count(std::string(key) + "=" + o.first);
+                });
+                for (const auto& o : all) offered_here_.insert(std::string(key) + "=" + o.first);
                 return all;
             };
             config_row(app, "Lighting & shading", "video", "lighting_shading",
@@ -786,9 +792,14 @@ private:
                                    app.video().gpu == settings::Gpu::Automatic;
         config_row(app, "Heat haze", "video", "heat_haze", drawn, "off");
         config_row(app, "Vignette", "video", "replay_vignette", drawn, "on");
-        config_row(app, "Motion blur", "video", "replay_trail",
-                   {{"off", "Off"}, {"trail", "Original trail"}, {"on", "Shutter blur"}}, "on");
-        if (!full_lighting && gt3r::to_lower(app.config().get("video", "replay_trail").value_or("on")) == "on")
+        // (Shutter blur needs Full lighting, which a phone or tablet is not offered: there, only with Full lighting in use or while
+        // it is the choice, settings::shutter_blur_offered; once offered, until the page is left)
+        const std::string trail = gt3r::to_lower(app.config().get("video", "replay_trail").value_or("on"));
+        std::vector<std::pair<std::string, std::string>> trails{{"off", "Off"}, {"trail", "Original trail"}};
+        if (settings::shutter_blur_offered(gt3r::platform::is_mobile(), full_lighting, trail) || offered_here_.count("replay_trail=on"))
+            trails.emplace_back("on", "Shutter blur"), offered_here_.insert("replay_trail=on");
+        config_row(app, "Motion blur", "video", "replay_trail", trails, "on");
+        if (!full_lighting && trail == "on")
             rows_.rows.back().tag = "Using original trail without full lighting";
         config_row(app, "Depth of field", "video", "depth_of_field", {{"off", "Off"}, {"standard", "Standard"}, {"high", "High"}}, "high");
         if (full_lighting && gt3r::to_lower(app.config().get("video", "depth_of_field").value_or("high")) != "off")
@@ -1457,6 +1468,7 @@ private:
     bool on_tabs_ = false, look_again_ = true, discs_known_ = false, message_bad_ = false, previewing_ = false, asked_ = false;
     bool bench_results_ = false, bench_running_ = false; // (the benchmark's results page; a run seen going)
     std::string page_title_, select_label_; // a sub-page's name in the title; the row to select when the page is built next
+    std::set<std::string> offered_here_; // ("key=value") the choices a phone or tablet was offered since the page was opened
     bool song_list_ = false, music_picking_ = false, music_refused_ = false; // (Your music)
     PageRows rows_;
     UiRect tabs_[kPages];

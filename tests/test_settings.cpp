@@ -78,6 +78,14 @@ TEST(settings_offered_on_display_page) {
     CHECK(offered_on_display_page("msaa", "4", "1", true)); // (anti-aliasing and the rest: not this page's business)
 }
 
+// The replays' Shutter blur: everywhere on a computer; on a phone or tablet with Full lighting, or while it is in use.
+TEST(settings_shutter_blur_offered) {
+    CHECK(shutter_blur_offered(false, false, "trail"));
+    CHECK(shutter_blur_offered(true, true, "off"));
+    CHECK(shutter_blur_offered(true, false, "on"));
+    CHECK(!shutter_blur_offered(true, false, "trail") && !shutter_blur_offered(true, false, "off"));
+}
+
 // The cars' reflections: Automatic unless the config says pixel or triangle (the shared engine's words, render/car_reflections.h).
 TEST(settings_car_reflections) {
     CHECK(Video{}.car_reflections == CarReflections::Automatic);

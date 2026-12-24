@@ -82,6 +82,9 @@ bool smaller_menu_car_stage(MenuCarStage s, bool mobile);
 // ray_tracing shadows 35.7 and full 26.8 (with Full lighting), tire_spray volumetric 75.9), unless it is the one in use
 // (chosen, or Automatic's), so it can still be seen and turned back.
 bool offered_on_display_page(const std::string& key, const std::string& value, const std::string& in_use, bool mobile);
+// The replays' Shutter blur (replay_trail on) offered: it needs Full lighting, so on a phone or tablet only with Full lighting in
+// use, or while it is the one in use (`in_use`, the config's replay_trail).
+bool shutter_blur_offered(bool mobile, bool full_lighting, const std::string& in_use);
 
 // The cars' reflections weighted by the frame alpha per pixel or per triangle (the shared engine's render::CarReflections,
 // render/car_reflections.h). Automatic: per pixel on computers, per triangle on phones and tablets; without a stencil

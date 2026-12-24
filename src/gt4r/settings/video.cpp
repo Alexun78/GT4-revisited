@@ -66,6 +66,8 @@ bool offered_on_display_page(const std::string& key, const std::string& value, c
     return true;
 }
 
+bool shutter_blur_offered(bool mobile, bool full_lighting, const std::string& in_use) { return !mobile || full_lighting || in_use == "on"; }
+
 Video Video::load(const gt3r::IniDocument& c) {
     Video v;
     v.fullscreen = flag(c, "fullscreen", v.fullscreen);
