@@ -176,6 +176,8 @@ public:
     int msaa() const;
     settings::CarDetail car_detail() const;
     bool smaller_smoke() const;
+    // Automatic: that only where it pays (settings::AutomaticSmoke). A picture the player chose is always drawn.
+    bool automatic_smoke() const { return video_.smoke_picture == settings::SmokePicture::Automatic; }
     // The replays' and races' optional passes as the config chooses them, with the test's Automatic lighting and ray tracing
     // where the player set none (race/replay_effects.h).
     race::ReplayEffectSettings effect_settings() const;

@@ -343,7 +343,7 @@ texture_compression = off ; on: large textures without transparency (mod cars, t
                          ;   (tried on the GPU first: one that draws them wrong keeps them uncompressed)
 render_scale = auto      ; auto | 0.5 .. 4.0
 dynamic_resolution = off ; on | off
-smoke_picture = auto     ; auto (phones and tablets: smaller) | full | smaller (Tire smoke quality: Full, Reduced)
+smoke_picture = auto     ; auto (phones and tablets: smaller in thick smoke) | full | smaller (Tire smoke quality: Full, Reduced)
 car_reflection_method = auto ; auto (phones and tablets: triangle) | pixel | triangle
 menu_models = screen     ; screen (at the 3D resolution) | console (640x448)
 menu_car_stage = auto    ; auto (phones and tablets: smaller) | full | smaller (Menu car reflections: Enhanced, Original)

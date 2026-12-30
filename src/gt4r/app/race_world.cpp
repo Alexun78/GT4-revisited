@@ -227,6 +227,7 @@ struct RaceWorld::Impl {
     render::DetailPlan detail; // automatic car detail, by car
     std::vector<race::HubTrack> hub_tracks; // the wheel blur's: each car's wheels on the main view's screen, by car
     bool eyes = false;         // collect(): a headset's eyes
+    std::array<settings::AutomaticSmoke, 2> smoke_choice; // a split screen's two views' own; a headset's eyes share the first's
     std::vector<render::DrawItem> mirror_items;
     std::vector<render::DrawItem> items, env_items, wet_items;
     gt3r::race::SunGlare sun;
@@ -3074,13 +3075,25 @@ void RaceWorld::draw_view(Ui& ui, render::View3D& view3d, const SDL_FRect& rect,
         o.cinema.fluid = nullptr;
     }
     // The off-screen particles on the courses whose data divides the smoke's picture (CourseScene::smoke_division over 1, Env0
-    // +0x914 / +0x91C: `ss_gion` and `tsukuba_wet`) with [video] smoke_picture smaller (automatic: on phones and tablets): a quarter
+    // +0x914 / +0x91C: `ss_gion` and `tsukuba_wet`) with [video] smoke_picture smaller (automatic: on phones and tablets, while the
+    // smoke is thick enough that it costs less than the smaller picture's passes: settings::AutomaticSmoke): a quarter
     // of the view's width and height whenever any puff is alive (none: no off-screen pass, View3D's offscreen_far 0); the depth
     // only of what may lie in front of the farthest puff. Drawn straight into the view elsewhere, and with smoke_picture full.
     // (Ours: not in the renders a video export or a photo adds up, whose time is not the frame's: the puffs at the picture's own
     // size, its jitter's.)
     const bool adding = lens_ && (lens_->video || lens_->accumulate == render::DrawOptions::Accumulate::Add);
-    const int osp = course_->smoke_division() > 1 && app_.smaller_smoke() && !adding ? 4 : 0;
+    bool smaller = course_->smoke_division() > 1 && app_.smaller_smoke() && !adding;
+    if (smaller && app_.automatic_smoke()) {
+        settings::AutomaticSmoke& choice = m.smoke_choice[&view3d == m.views[1].view.get() ? 1 : 0];
+        if (&view3d != m.eye_views[1].get()) { // (the second eye draws as the first)
+            gt3r::race::TyreSmoke::View sv;
+            sv.forward = RVec{-pose.view.at(2, 0), -pose.view.at(2, 1), -pose.view.at(2, 2)};
+            sv.near_m = 0.01f, sv.far_m = far, sv.proj_x = std::fabs(proj.at(0, 0));
+            choice.update(m.smoke.layers(pose.view, proj, pose.eye, sv), cars_hidden_ ? 0 : std::min(cars.size(), car_visuals_.size()));
+        }
+        smaller = choice.smaller;
+    }
+    const int osp = smaller ? 4 : 0;
     o.offscreen_particles = osp;
     o.offscreen_far = osp ? m.smoke.farthest(pose.eye) : -1.0f;
     if (lens_) o.dof = lens_->dof, o.vignette = lens_->vignette, o.accumulate = lens_->accumulate, o.accumulate_quiet = lens_->quiet;
