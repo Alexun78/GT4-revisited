@@ -8,12 +8,73 @@ namespace {
 
 // The stop line's point where the car of a place on the grid (0: the pole) has its box. The program's six cars have points
 // 8 .. 3, the road's pit stops; ours past them share those after the first in turn (below point 3 a car never stops).
+constexpr int kFirstBox = 8, kBoxes = 6;
 int box_of(int place) {
-    constexpr int kFirst = 8, kBoxes = 6;
-    return place < kBoxes ? kFirst - place : kFirst - 1 - (place - kBoxes) % (kBoxes - 1);
+    return place < kBoxes ? kFirstBox - place : kFirstBox - 1 - (place - kBoxes) % (kBoxes - 1);
 }
 
+const F k25 = F::raw(0x41C80000); // the box's own 25 m: from there on the car is on the stop line
+
+// The meters the fuel lasts at the car's own rate (0x353218's reckoning), 0 without a count.
+F fuel_reach(const PitNeed& n) { return n.fuel_on && F() < n.fuel_used ? n.fuel * (n.fuel_distance / n.fuel_used) : F(); }
+
 } // namespace
+
+bool stay_out(const PitNeed& n, bool lane_full, F wear_floor, F to_marker, int owed, int entries) {
+    if (!lane_full || (owed > 0 && owed >= entries)) return false;
+    if (n.fuel_on && fuel_reach(n) < (to_marker + n.lap) * F::raw(0x3F866666)) return false; // (x 1.05, as the request)
+    if (n.wear_on)
+        for (const F& grip : n.wear)
+            if (grip < (n.wear_limit + wear_floor) * F(0.5f)) return false;
+    return true;
+}
+
+int PitStops::box_users(const Field& field, size_t car, int box) const {
+    int n = 0;
+    for (size_t j = 0; j < cars_.size(); ++j) {
+        const int kind = field.kind(j);
+        n += j != car && cars_[j].box == box && (kind == 3 || (kind == 2 && cars_[j].service != 0));
+    }
+    return n;
+}
+
+bool PitStops::lane_full(const Field& field, size_t car) const {
+    int in = 0;
+    for (size_t j = 1; j < cars_.size(); ++j) {
+        const int kind = field.kind(j);
+        in += j != car && field.control(j) == 2 && (kind == 2 || kind == 3);
+    }
+    return in >= kBoxes - 1;
+}
+
+void PitStops::choose_box(const Field& field, size_t car, F d, F lap, bool fresh) {
+    PitCar& c = cars_[car];
+    const int own = box_users(field, car, c.box);
+    if (!fresh && own == 0) return;
+    if (d < lap * F(0.5f)) d = d + lap;
+    // The one with the fewest cars, then the farthest: the cars behind pass the fewest standing ones.
+    int best = -1, users = 0;
+    for (int box = kFirstBox - 1; box > kFirstBox - kBoxes; --box) {
+        if (!(d < line_.box_dist(box) - k25)) continue;
+        const int n = box_users(field, car, box);
+        if (best < 0 || n < users) best = box, users = n;
+    }
+    if (best >= 0 && (fresh || users < own)) c.box = gt3r::s8(best);
+}
+
+bool PitStops::kept_in_box(const Field& field, size_t car) const {
+    const PitCar& c = cars_[car];
+    if (c.hold != 2) return false;
+    for (size_t j = 0; j < cars_.size(); ++j) {
+        const PitCar& o = cars_[j];
+        if (j == car || o.box != c.box) continue;
+        const int kind = field.kind(j);
+        const F gap = last_d_[j] - last_d_[car];
+        const bool near = -F(8.0f) < gap && gap < F(8.0f);
+        if (near && (kind == 4 || (kind == 3 && (o.hold == 1 || (o.hold == 0 && o.service == 0) || (o.hold == 2 && j < car))))) return true;
+    }
+    return false;
+}
 
 PitHooks session_pit_hooks(Session& session) {
     PitHooks h;
@@ -31,6 +92,10 @@ PitHooks session_pit_hooks(Session& session) {
         const auto& r = s->wear_rules().raw;
         return F::raw(u32(r[0x20]) | (u32(r[0x21]) << 8) | (u32(r[0x22]) << 16) | (u32(r[0x23]) << 24));
     };
+    h.wear_floor = [s] { return F(1.0f) - s->wear_rules().tread_max_loss; };
+    h.exempt = [s](size_t i) { return s->on_stop_line(i); };
+    h.set_exempt = [s](size_t i, bool on) { s->set_on_stop_line(i, on); };
+    h.alone = [s](size_t i) { return s->clear_of_cars(i); };
     h.wear_grip = [s](size_t i) {
         std::vector<F> v;
         for (int w = 0; w < 4; ++w) v.push_back(F(s->wear_grip(i, w)));
@@ -54,7 +119,7 @@ PitHooks session_pit_hooks(Session& session) {
 }
 
 PitStops::PitStops(const Field& field, const Program& program, size_t cars, PitHooks hooks, PitRace race)
-    : flow_(program), hooks_(std::move(hooks)), race_(race), cars_(cars), last_d_(cars), last_lap_(cars, 0), stops_(cars, 0), lap_state_(cars, 0), records_(cars), default_choice_(cars, false), pending_(cars), took_default_(cars, false), recorded_(cars, false) {
+    : flow_(program), hooks_(std::move(hooks)), race_(race), cars_(cars), last_d_(cars), last_lap_(cars, 0), stops_(cars, 0), lap_state_(cars, 0), owed_(cars, 0), records_(cars), default_choice_(cars, false), pending_(cars), took_default_(cars, false), recorded_(cars, false) {
     if (program.known()) race_.refuel_rate = program.b(0x620E25);
     japan_ = program.known() && program.release() == Release::Japan;
     online_test_ = program.known() && program.release() == Release::OnlineTest;
@@ -67,13 +132,22 @@ PitStops::PitStops(const Field& field, const Program& program, size_t cars, PitH
 }
 
 void PitStops::before(const Field& field, std::span<race::CarInput> inputs) {
-    (void)field;
     const StepRate::Scope at_rate(rate_);
     for (size_t i = 0; i < cars_.size() && i < inputs.size(); ++i) {
         PitCar& c = cars_[i];
         HoldEvents e;
         const u16 svc = c.service;
         const u8 chose_f = c.tire_front, chose_r = c.tire_rear;
+        // Out of car contact on the stop line (0x343BF0), and until clear of the others after it.
+        if (free_boxes() && hooks_.exempt && hooks_.set_exempt && hooks_.alone) {
+            const bool line = field.line(i) == CourseLines::kPitStop, was = hooks_.exempt(i);
+            const bool on = line || (was && !hooks_.alone(i));
+            if (on != was) hooks_.set_exempt(i, on);
+        }
+        if (free_boxes() && kept_in_box(field, i)) {
+            if (hooks_.hold) hooks_.hold(i, c.hold);
+            continue;
+        }
         const bool held = c.hold != 0;
         // The stop's own timing (0x35C0B8, phase 4, while the hold counter runs): the counter, the tires.
         if (held) e = pit_hold_step(c, std::vector<gt3r::s8>(axle_));
@@ -189,7 +263,17 @@ void PitStops::after(const Session& session, Field& field) {
         sv.pits_on = race_.pits, sv.lap_state = lap_state, sv.fuel_on = need.fuel_on, sv.control = gt3r::s8(control);
         sv.player_choice = race_.pit_menu;
         if (hooks_.mark) c.pad_state = hooks_.mark(i); // (F +0x62E: a "Passing pit lane" penalty given this step asks the visit)
+        const bool shares = in.lines && lap_state != 1 && shares_boxes(field, i), served = c.service != 0;
+        if (shares && in.kind == 0 && lap_state == 0) {
+            const F from = in.d_prev < L * F(0.5f) ? in.d_prev + L : in.d_prev, at = d < L * F(0.5f) ? d + L : d;
+            if (from < line_.marker(0) && line_.marker(0) <= at) { // (the step it would go in)
+                const int entries = race_.laps > 0 ? race_.laps - crossings : owed_[i] + 1; // (left, this one with them)
+                in.wait = stay_out(need, lane_full(field, i), hooks_.wear_floor ? hooks_.wear_floor() : F(), line_.marker(1) - at, owed_[i], entries);
+            }
+        }
+        if (shares && in.kind == 2 && served) choose_box(field, i, d, L, false);
         flow_.step(c, in, line_, acts, [&] { return service_of(c, sv); });
+        if (shares && in.kind == 2 && !served && c.service != 0) choose_box(field, i, d, L, true);
         if (hooks_.set_mark) hooks_.set_mark(i, c.pad_state);
         for (const PitAction& a : acts) {
             switch (a.kind) {

@@ -41,6 +41,7 @@ struct PitHooks {
     // +0xAC (< 0: the tire gone).
     std::function<bool()> wear_on;
     std::function<F()> wear_limit;
+    std::function<F()> wear_floor; // the grip a worn-out tire keeps (1 less the rules' greatest loss, +0x1C)
     std::function<std::vector<F>(size_t car)> wear_grip, tread;
     // A wheel given a new tire (0x362E58), at the stop's 60th step from its end.
     std::function<void(size_t car, int wheel)> new_tire;
@@ -66,6 +67,10 @@ struct PitHooks {
     // rear, 3 both), at the 644th their base grips (sim/ai/pit_tire_change.h fills them from a session).
     std::function<void(size_t car, u8 front, u8 rear, u8 axles)> change_tires;
     std::function<void(size_t car, u8 axles)> retune_tires;
+    // Whether the car is left out of car contact (0x343BF0): asked and told; and whether no other car stands where it is.
+    std::function<bool(size_t car)> exempt;
+    std::function<void(size_t car, bool on)> set_exempt;
+    std::function<bool(size_t car)> alone;
 };
 
 // The hooks filled from a session (its fuel, tank, the economy readings, the wear rules and each wheel's wear, new tires):
@@ -85,7 +90,16 @@ struct PitRace {
     // Each car's place for its box (none: its number). An online race's: its place on the race's grid, the same on every
     // machine, where each machine's own car is its car 0.
     std::vector<int> box_places;
+    // Ours, for a field larger than the program's six cars (nothing changes for six): a car on the stop line is out of car
+    // contact, as in the program; a computer's car takes a free box as it comes in, and stays out another lap with five such
+    // cars in the lane. Off: the boxes shared by number alone (a replay saved before the rule).
+    bool free_boxes = false;
 };
+
+// Whether a computer's car that asked for the pits stays out another lap at the lane's entry, its request kept
+// (PitRace::free_boxes): with the lane full, unless a stop owed has no later entry (`entries` left, this one with them), the
+// fuel would not bring it back or a tire's grip is halfway from the request's to a worn-out one's (`wear_floor`).
+bool stay_out(const PitNeed& n, bool lane_full, F wear_floor, F to_marker, int owed, int entries);
 
 class PitStops {
 public:
@@ -136,6 +150,8 @@ public:
     // The stops each car made (0x35AD10: cond + 0xD9E4 + 2 i) and the record of its last four, newest first (cond + 0xD9F0 +
     // 8 i: the lap of the stop, 0x343B50; + 0xDA20 + 8 i: the tires fitted, front and rear, -1 none).
     int stops(size_t i) const { return stops_[i]; }
+    // The stops the race's rules still ask of a car (an event's own): it comes in for them whatever the boxes. Told every step.
+    void set_owed(size_t car, int stops) { if (car < owed_.size()) owed_[car] = stops; }
     void set_refuel_rate(u8 rate) { if (rate) race_.refuel_rate = rate; }
     struct StopRecord {
         int lap = 0;
@@ -147,6 +163,17 @@ public:
     bool in_stretch(size_t car, float lap) const;
 
 private:
+    static constexpr size_t kProgramCars = 6;
+    bool free_boxes() const { return race_.free_boxes && cars_.size() > kProgramCars; }
+    bool shares_boxes(const Field& field, size_t car) const { return free_boxes() && car != 0 && field.control(car) == 2; }
+    // The cars standing in a box or on their way to it, but this one; and whether five computer's cars are in the lane.
+    int box_users(const Field& field, size_t car, int box) const;
+    bool lane_full(const Field& field, size_t car) const;
+    // `fresh`: just in the lane, any box still ahead; else a better one only when it shares its own.
+    void choose_box(const Field& field, size_t car, F d, F lap, bool fresh);
+    // Whether the car must keep its stop's last steps: one that shares its box leaves it first.
+    bool kept_in_box(const Field& field, size_t car) const;
+
     PitFlow flow_;
     PitLine line_;
     PitHooks hooks_;
@@ -157,6 +184,7 @@ private:
     std::vector<PitCar> cars_;
     std::vector<F> last_d_;
     std::vector<int> last_lap_, stops_, lap_state_;
+    std::vector<int> owed_;
     std::vector<std::array<StopRecord, 4>> records_;
     std::vector<gt3r::s8> axle_{1, 1, -1, -1};
     struct Choice {

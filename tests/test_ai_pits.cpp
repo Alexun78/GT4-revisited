@@ -5,13 +5,21 @@
 
 #include "diff.h"
 #include "gt4r/sim/ai/pit_stops.h"
+#include "gt4r/disc/disc.h"
+#include "gt4r/formats/course/course_file.h"
+#include "gt4r/formats/course/runway_gtrw.h"
+#include "gt4r/formats/db/specdb.h"
+#include "gt4r/race/race_start.h"
 #include "gt4r/sim/ai/run.h"
+#include "gt4r/sim/car_spec.h"
 #include "gt4r/sim/program.h"
 #include "gt4r/sim/session.h"
+#include "gt4r/sim/start_grid.h"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <sstream>
 
 using namespace gt4r;
 
@@ -270,4 +278,205 @@ TEST(ai_pits_big_field_boxes) {
         if (box >= 3 && box <= 8) ++used[size_t(box)];
     }
     for (int box = 3; box < 8; ++box) CHECK(used[size_t(box)] == 6 || used[size_t(box)] == 7);
+}
+
+namespace {
+
+// A whole field asked into the pits at once, from its standing start, until every car has stopped and is out again.
+struct Crowd {
+    int cars = 0, stopped = 0, out = 0;            // cars that stood in a box, that left the lane after it
+    int hits = 0, held_hits = 0;                   // car-to-car hits on the lane; of them with a car standing in its box
+    double back = 0, still = 0, longest = 0;       // seconds on the lane in reverse, standing outside a stop, the longest of a car
+    int shared = 0;                                // stops begun in a box where another car stood
+    double nearest = 1e9;                          // meters between two cars standing in boxes at once
+    double merged = 1e9;                           // meters between two cars driving off their boxes or back on the course
+    double seconds = 0;
+    bool finite = true;
+};
+
+// `last_chance`: every car owes a stop it can make on this lap alone, so that boxes are shared.
+std::optional<Crowd> crowd(Disc& disc, const std::string& course, int cars, double limit, bool last_chance = false) {
+    db::SpecDb db = sim::ai::open_specdb(disc);
+    const sim::Program program = sim::Program::load(disc);
+    const gt3r::Volume* vol = &disc.volume();
+    const auto read = [vol](const std::string& path) -> std::optional<Bytes> {
+        const gt3r::Volume::Entry* e = vol->find(path);
+        return e ? std::optional<Bytes>(vol->read(*e)) : std::nullopt;
+    };
+    const std::optional<Bytes> data = read("crs/" + course);
+    const std::optional<course::AiData> ai = sim::ai::Field::read(read, course);
+    if (!data || !ai) return std::nullopt;
+    const course::CourseFile file = course::CourseFile::parse(*data);
+    const std::optional<course::Runway> road = course::course_road(file, *data);
+    if (!road || road->pit_stops.empty()) return std::nullopt;
+    race::StartCourse starts(*road, file.section(*data, course::kSlotRunway), race::course_start(db, course).way);
+    starts.set_race(race::Conductor::Other, std::vector<u8>(151, 0), -1);
+    starts.add_lines(*ai, sim::ai::Tables::load(program));
+    const race::StartRace& r = starts.race();
+    std::vector<sim::Entry> entries(size_t(cars), sim::Entry{});
+    std::vector<race::PlannedStart> plans;
+    for (size_t i = 0; i < entries.size(); ++i) {
+        if (!sim::stock_car(db, program, i % 2 ? "s500_63" : "ka_01", entries[i].equipment) && !sim::stock_car(db, program, "ka_01", entries[i].equipment)) return std::nullopt;
+        entries[i].grid_place = int(i), entries[i].control = 2, entries[i].driver = 1;
+        plans.push_back(race::plan_start(r, i, int(i)));
+        race::put_start(entries[i], r, plans.back(), false, int(i), program);
+    }
+    sim::Session::Options options;
+    options.hold_steps = 0;
+    sim::Session session(db, program, std::make_shared<const course::Runway>(*road), entries, sim::course_row(db, course), &options);
+    std::vector<size_t> computer(entries.size());
+    for (size_t i = 0; i < computer.size(); ++i) computer[i] = i;
+    const std::unique_ptr<sim::ai::Field> field = sim::ai::Field::open(disc, course, session, computer, sim::ai::Pace{});
+    for (size_t i = 0; i < entries.size(); ++i) {
+        field->start_line(i, race::first_line(r, plans[i], false, int(i), program, session.cars()[i].course_v, &session.cars()[i].position));
+        session.set_driver_aids(i, field->params(i).aids, field->params(i).grip);
+    }
+    field->apply_start_delays(session);
+    std::vector<race::CarInput> in(entries.size());
+    for (u32 left = 120; left > 0; --left) field->step(session, in, -1, left);
+    sim::ai::PitRace race;
+    race.free_boxes = true;
+    if (last_chance) race.laps = 3;
+    sim::ai::PitStops pits(*field, program, entries.size(), sim::ai::session_pit_hooks(session), race);
+    if (!pits.available()) return std::nullopt;
+
+    Crowd c;
+    c.cars = cars;
+    struct Car {
+        bool stopped = false, out = false, hit = false, held = false;
+        double still = 0;
+    };
+    std::vector<Car> seen(entries.size());
+    for (int step = 0; step < int(limit * 60) && c.out < cars; ++step) {
+        c.seconds = step / 60.0;
+        for (size_t i = 0; i < seen.size(); ++i)
+            if (step > 20 * 60 && !seen[i].stopped && field->kind(i) == 0) pits.request(i); // (a car that missed the lane's start lost its request)
+        for (size_t i = 0; last_chance && i < seen.size(); ++i) pits.set_owed(i, seen[i].stopped ? 0 : 3);
+        pits.before(*field, in);
+        field->step(session, in);
+        pits.after(session, *field);
+        for (size_t i = 0; i < seen.size(); ++i) {
+            Car& s = seen[i];
+            const bool lane = (pits.car(i).flags & 0x10) != 0, held = pits.car(i).hold != 0;
+            const float v = session.record(i).speed.host();
+            c.finite = c.finite && std::isfinite(v);
+            const bool hit = lane && session.body(i).car_hit != 0;
+            if (hit && !s.hit) {
+                ++c.hits;
+                for (size_t j = 0; j < seen.size(); ++j) {
+                    const float x = session.cars()[i].position.x - session.cars()[j].position.x, z = session.cars()[i].position.z - session.cars()[j].position.z;
+                    if (j != i && (held || pits.car(j).hold != 0) && x * x + z * z < 49) {
+                        ++c.held_hits;
+                        break;
+                    }
+                }
+            }
+            s.hit = hit;
+            if (lane && !held) {
+                if (v < -0.5f) c.back += 1 / 60.0;
+                if (std::fabs(v) < 0.5f) c.still += 1 / 60.0, s.still += 1 / 60.0;
+                c.longest = std::max(c.longest, s.still);
+            }
+            if (held && !s.held) {
+                if (!s.stopped) s.stopped = true, ++c.stopped;
+                for (size_t j = 0; j < seen.size(); ++j)
+                    if (j != i && pits.car(j).hold != 0 && pits.car(j).box == pits.car(i).box) {
+                        ++c.shared;
+                        break;
+                    }
+            }
+            if (held)
+                for (size_t j = 0; j < i; ++j)
+                    if (pits.car(j).hold != 0) {
+                        const float x = session.cars()[i].position.x - session.cars()[j].position.x, z = session.cars()[i].position.z - session.cars()[j].position.z;
+                        c.nearest = std::min(c.nearest, double(std::sqrt(x * x + z * z)));
+                    }
+            if (s.stopped && !held)
+                for (size_t j = 0; j < i; ++j)
+                    if (seen[j].stopped && pits.car(j).hold == 0) {
+                        const float x = session.cars()[i].position.x - session.cars()[j].position.x, z = session.cars()[i].position.z - session.cars()[j].position.z;
+                        c.merged = std::min(c.merged, double(std::sqrt(x * x + z * z)));
+                    }
+            s.held = held;
+            if (s.stopped && !s.out && field->kind(i) == 0) s.out = true, ++c.out;
+        }
+    }
+    return c;
+}
+
+} // namespace
+
+// A big field sent in at once: every car stops and is out again; no car drives into one standing in its box, none backs out
+// of the way, and two cars stand in one box only if nothing else is left. GT4R_PITS_CROWD="course ..." and
+// GT4R_PITS_CROWD_CARS="n ..." run it elsewhere ("all": every course with a pit lane).
+TEST(ai_pits_big_field_crowd) {
+    Disc* disc = test::known_gt4_disc();
+    if (!disc) SKIP("needs the Gran Turismo 4 disc (GT4R_DISC)");
+    const auto words = [](const char* key, const char* otherwise) {
+        const char* v = std::getenv(key);
+        std::istringstream s(v ? v : otherwise);
+        std::vector<std::string> out;
+        for (std::string w; s >> w;) out.push_back(w);
+        return out;
+    };
+    std::vector<std::string> courses = words("GT4R_PITS_CROWD", "tsukuba");
+    if (courses == std::vector<std::string>{"all"}) {
+        courses.clear();
+        for (const std::string& name : disc->volume().list_dir("crs/"))
+            if (name.find_first_of("./") == std::string::npos) courses.push_back(name);
+    }
+    int ran = 0;
+    for (const std::string& course : courses)
+        for (const std::string& n : words("GT4R_PITS_CROWD_CARS", "16")) {
+            const std::optional<Crowd> c = crowd(*disc, course, std::atoi(n.c_str()), 1500);
+            if (!c) continue;
+            std::printf("  %-16s %2d cars: %2d stopped, %2d out, %3d hits (%d with a car in its box), %.1f s back, %.1f s standing (%.1f the longest), %d shared, %.1f m apart, %.0f s\n",
+                        course.c_str(), c->cars, c->stopped, c->out, c->hits, c->held_hits, c->back, c->still, c->longest, c->shared, c->nearest, c->seconds);
+            CHECK(c->finite);
+            CHECK(c->stopped == c->cars && c->out == c->cars);
+            CHECK(c->held_hits == 0);
+            CHECK(c->back < 1.0);
+            CHECK(c->shared == 0);
+            CHECK(c->nearest > 4);
+            ++ran;
+        }
+    CHECK(ran > 0);
+}
+
+// Sixteen cars that all owe their stop on the same lap: more than the boxes, so some share one; every car makes its stop, and
+// no two drive off inside each other.
+TEST(ai_pits_big_field_last_chance) {
+    Disc* disc = test::known_gt4_disc();
+    if (!disc) SKIP("needs the Gran Turismo 4 disc (GT4R_DISC)");
+    const std::optional<Crowd> c = crowd(*disc, "tsukuba", 16, 400, true);
+    CHECK(c.has_value());
+    if (!c) return;
+    std::printf("  %d of %d cars stopped, %d sharing a box, %d hits (%d with a car in its box), %.1f s back, driving off %.1f m apart, %.0f s\n", c->stopped,
+                c->cars, c->shared, c->hits, c->held_hits, c->back, c->merged, c->seconds);
+    CHECK(c->stopped == c->cars && c->shared > 0);
+    CHECK(c->held_hits == 0 && c->back < 1.0);
+    CHECK(c->merged > 1.5); // (side by side at most: these cars are 1.4 and 1.6 m wide)
+}
+
+// At the lane's entry with five cars in it: another lap out, unless the car could not come back in time.
+TEST(ai_pits_stay_out_pure) {
+    using F = gt3r::ee::F;
+    sim::ai::PitNeed n;
+    n.lap = F(5000.0f);
+    const F floor(0.6f), to_marker(200.0f);
+    const auto out = [&](bool full, int owed, int entries) { return sim::ai::stay_out(n, full, floor, to_marker, owed, entries); };
+    CHECK(out(true, 0, 10) && !out(false, 0, 10));
+    CHECK(out(true, 1, 2) && !out(true, 1, 1) && !out(true, 2, 2)); // (a stop owed: not past its last entry)
+    n.fuel_on = true, n.fuel_distance = F(50000.0f), n.fuel_used = F(20.0f); // 2,500 m a liter
+    n.fuel = F(2.2f);
+    CHECK(out(true, 0, 10)); // 5,500 m of 5,460
+    n.fuel = F(2.1f);
+    CHECK(!out(true, 0, 10));
+    n.fuel = F(40.0f), n.wear_on = true, n.wear_limit = F(0.9f);
+    n.wear = {F(1.0f), F(1.0f), F(0.85f), F(1.0f)};
+    CHECK(out(true, 0, 10)); // (worn, over 0.75)
+    n.wear[2] = F(0.74f);
+    CHECK(!out(true, 0, 10));
+    n.burst = {F(-10000.0f), F(-10000.0f), F(-10000.0f), F(-10000.0f)}, n.wear[2] = F(1.0f);
+    CHECK(out(true, 0, 10)); // (new tires)
 }

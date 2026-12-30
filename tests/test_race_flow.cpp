@@ -76,6 +76,13 @@ TEST(race_offline_world_record) {
     const auto original = r.encode();
     CHECK(original[8] == WorldRecord::kVersion);
     CHECK(!WorldRecord::decode(original).setup.behavior);
+    // The pits of a big field (kFreeBoxes): one bit of the version, nothing else.
+    r.setup.free_boxes = true;
+    auto boxes = r.encode();
+    CHECK(boxes[8] == WorldRecord::kVersion && boxes[9] == 1 && WorldRecord::decode(boxes).setup.free_boxes);
+    boxes[9] = 0;
+    CHECK(boxes == original && !WorldRecord::decode(boxes).setup.free_boxes);
+    r.setup.free_boxes = false;
     std::string error;
     r.setup.behavior = gt3r::rules::read(gt3r::IniDocument::parse(
         "[rules]\nrefuel_dl_s=43\n[car2]\nclass=Open\nballast_kg=15\n[corner1]\nfrom_m=10\nto_m=60\nspeed_pct=95\n"), "", error);

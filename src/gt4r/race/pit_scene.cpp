@@ -244,6 +244,8 @@ void PitScene::place(Stop& c, int stage) {
         c.phase = 1;
         for (float& s : c.spin) s = 0;
     }
+    // Another box taken on the way in (a big field's): the men wait there.
+    if (c.phase == 2 && stage < 2 && n.has_box && (n.box.x != c.place.x || n.box.z != c.place.z)) c.phase = 1;
     if (c.phase == 1) {
         if (!n.has_box) return;
         c.place = n.box;

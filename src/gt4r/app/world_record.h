@@ -30,6 +30,7 @@ struct WorldRecord {
     static constexpr u32 kVersionTireWear = 2;
     static constexpr u32 kVersionFuelUsage = 3;
     static constexpr u32 kEventVersion = 4; // wear, fuel and offline event rules
+    static constexpr u32 kFreeBoxes = 0x100; // with any of them: WorldSetup::free_boxes (an older build refuses the record)
     Bytes encode() const;
     // The same format with the log supplied by the live writer. Only borrowed for this call.
     Bytes encode_with_log(ByteSpan bytes) const;

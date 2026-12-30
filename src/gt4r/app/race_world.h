@@ -96,6 +96,7 @@ struct WorldSetup {
     std::vector<u8> event_row; // the event's RACE row: the race's tire wear (sim::rules::event_wear_bytes); empty: no wear
     TireWearSetting tire_wear = TireWearSetting::Default; // forced wear rate (tire_wear.h); Default: the row's own rule
     FuelUsageSetting fuel_usage = FuelUsageSetting::Default; // forced fuel usage rate (fuel_usage.h); Default: the row's own rule
+    bool free_boxes = false; // more than six cars: the pits by sim::ai::PitRace::free_boxes (a race recorded before the rule: off)
     // The race's conductor (as far as its start goes) and its road section (CFG +0x21; -1 none): a license test's, a pace car
     // test's and a mission's cars start by the event's row (race/start_rule.h RowStart).
     race::Conductor conductor = race::Conductor::Other;

@@ -331,6 +331,13 @@ public:
     void set_driver_kind(size_t car, u8 kind) {
         if (car < cars_.size() && gt4_rules_ && kind != 1 && cars_[car].driver_kind != 1) cars_[car].driver_kind = decltype(cars_[car].driver_kind)(kind);
     }
+    // A car whose driver is on the pits' stop line (driver +0x1C == 4): left out of car contact and the slipstream (0x343BF0).
+    void set_on_stop_line(size_t car, bool on) {
+        if (car < gx_.size() && gt4_rules_) gx_[car].near.driver_line = on ? 4 : 0;
+    }
+    bool on_stop_line(size_t car) const { return car < gx_.size() && gx_[car].near.driver_line == 4; }
+    // Whether no other car's body can overlap this one's: 5 m along it or 2.2 m across, on the record (the same everywhere).
+    bool clear_of_cars(size_t car) const;
     // A car's gearbox style while it drives (the entry's byte: 0 the automatic gearbox, 1 the manual one).
     void set_pedal_style(size_t car, u8 style) {
         if (car < cars_.size()) cars_[car].pedal_style = decltype(cars_[car].pedal_style)(style);

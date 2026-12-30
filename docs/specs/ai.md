@@ -762,6 +762,13 @@ change done), +0x4BA the hold counter, +0x5C2 a tire past its wear, +0x5C3 the p
   Every course's road with a stop line has six pit stops and its line 12 or 13 points (US disc), the middle ones from point 3
   on the stops: points 8 .. 3 are the six cars' boxes, and a seventh car's point 2 is none (it drives through without
   stopping and is asked in again each lap). Ours: places past six share points 7 .. 3 in turn, point 8 the first car's alone.
+- **Ours, more than six cars** (`PitRace::free_boxes`, from `WorldSetup::free_boxes`: on in a new race, off in one recorded
+  before the rule, where the boxes are shared as above). A computer's car other than car 0 takes the least used box still
+  ahead, the farthest of equals, when its service is decided at the lane's start, and another on the way in if it shares it
+  and a less used one is ahead. With five such cars in the lane it stays out a lap, its request kept, unless it could not come
+  back in time (`stay_out`: a stop owed, the fuel, a badly worn tire). A car on line 4 is out of car contact and the slipstream,
+  as in the program (0x343BF0), and stays so after its stop until no other car overlaps it. Two cars in one box leave it one
+  after the other. Six cars or fewer keep today's race.
 - **The request** (0x353218, the wear phase, every step, with the race's pit stops on, the car not asked yet, F +0x4B2
   0 and racing, 0x343C20 = 0): fuel counted and over 500 m since the last fill, before the stop line's point 1: the fuel
   to reach it a lap later ((point 1 − d) + lap) / (metres per unit since the fill) x 1.05 more than the fuel left; or the

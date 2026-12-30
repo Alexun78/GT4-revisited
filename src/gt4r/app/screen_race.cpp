@@ -1131,6 +1131,8 @@ public:
         if (setup.world_record) { // (a saved replay's race as it was set up; the music this race's)
             std::shared_ptr<audio::RacePlaylist> playlist = ws.playlist;
             ws = setup.world_record->setup, ws.playlist = std::move(playlist), ws.spec_ii = setup.spec_ii;
+        } else {
+            ws.free_boxes = ws.entries.size() > 6;
         }
         // Keep the entire draw with its resolved paints, even when this course has fewer starting places.
         if (setup.sequence == "championship") {

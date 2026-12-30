@@ -240,7 +240,7 @@ void PitFlow::pass(PitCar& c, const PitInputs& in, const PitLine& line, std::vec
     }
     if (!(c.flags & 8)) return;
     if (s3) return;
-    if (between(dp, line.marker(0), d)) act(PitAction::Enter);
+    if (between(dp, line.marker(0), d) && !in.wait) act(PitAction::Enter);
 }
 
 int lap_state(const LapStateInputs& in) {

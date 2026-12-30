@@ -547,6 +547,19 @@ void Session::set_wear_rules(const u8* rule_block, bool second_on, const Program
             for (int w = 0; w < 4; ++w) rules::new_tire(cars_[i], gx_[i].wear, w, tables_.wear);
 }
 
+bool Session::clear_of_cars(size_t car) const {
+    if (car >= cars_.size()) return true;
+    const auto& a = cars_[car];
+    const F along(5.0f), across(2.2f);
+    for (size_t j = 0; j < cars_.size(); ++j) {
+        if (j == car) continue;
+        const F x = cars_[j].pos.x - a.pos.x, y = cars_[j].pos.y - a.pos.y;
+        const F u = x * a.fwd.x + y * a.fwd.y, v = x * a.lat.x + y * a.lat.y;
+        if (-along < u && u < along && -across < v && v < across) return false;
+    }
+    return true;
+}
+
 void Session::set_fuel(size_t i, gt3r::ee::F liters) {
     if (i >= cars_.size()) return;
     gx_[i].drive.fuel.fuel = liters, gx_[i].aids.fuel = liters;

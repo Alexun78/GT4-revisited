@@ -890,6 +890,7 @@ void RaceWorld::build_simulation() {
                     pr.pit_menu = setup_.players < 2; // (a two-player battle has no pit menu: 0x32F028 makes none)
                     if (std::any_of(setup_.entries.begin(), setup_.entries.end(), [](const WorldEntry& e) { return e.remote; }))
                         for (const WorldEntry& e : setup_.entries) pr.box_places.push_back(std::max(e.grid_place, 0)); // (an online race's)
+                    pr.free_boxes = setup_.free_boxes;
                     pit_asked_.assign(setup_.entries.size(), 0);
                     left_pits_.assign(setup_.entries.size(), 0);
                     pitted_.assign(setup_.entries.size(), 0);
@@ -1097,6 +1098,7 @@ void RaceWorld::step(std::span<const race::CarInput> inputs, bool hold, bool pla
                 const bool drive = !hold && !players_car(i) && field_->kind(i) < 2 && (i >= ended_.size() || !ended_[i]);
                 field_->set_event_profile(i, drive ? book->profile(int(i), session_->cars()[i].course_v, stops)
                                                    : gt3r::rules::Driving{}, soft_);
+                if (pits_) pits_->set_owed(i, book->required(int(i)) - stops);
                 if (drive && pits_ && book->due(int(i), stops, session_->crossings(i), setup_.laps))
                     pits_->request(i);
             }

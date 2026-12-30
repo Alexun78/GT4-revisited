@@ -40,6 +40,7 @@ struct PitCar {
 
 // What the pass reads of the car and the race at a step.
 struct PitInputs {
+    bool wait = false; // ours, a big field: with the lane full a computer's car stays out another lap (its request kept)
     F d, d_prev;          // F +0x4A4 (along the course) now and at the last step (car +0x99C)
     F lap;                // the lap's length (0x34C230)
     F speed, side_speed;  // F +0x53C / +0x540 (m/s)

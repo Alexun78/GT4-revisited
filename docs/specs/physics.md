@@ -1550,7 +1550,9 @@ programs on drawn inputs, test `disc_bump_wave_and_low_speed_hold_equal_the_prog
 packets (0x3F1148, 0x3F12B0, 0x3F1368). The frame a player's pad or wheel gives and the pad block's sending (0x354A78):
 [input.md](input.md). Judged or ours:
 
-- Phase 13: a body's driver on line 4 (0x343BF0) is not known to the session: such a car still meets the others.
+- Phase 13: a body's driver on line 4 (0x343BF0) is told to the session in a field of more than six cars alone, and there the
+  car stays out of contact until no other overlaps it ([ai.md](ai.md), section 11); with six or fewer such a car still meets
+  the others.
 - The hybrid state and a category 1 car's state share car +0x788 in the program; ours are two members.
 - The constructor's hold steps run every car as a pad's: F +0x633 runs out for a computer's car too (the program leaves it
   at 30; only the steering force reads it).
