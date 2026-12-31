@@ -42,21 +42,18 @@ using namespace gt4r::settings;
         if (!(cond)) return; \
     } while (0)
 
-// The tire smoke's picture: Automatic unless the config says full or smaller; Automatic takes the smaller picture on phones and
-// tablets alone.
+// Automatic starts at Full on every platform. Only a benchmark recommendation can lower it.
 TEST(settings_smoke_picture) {
     CHECK(Video{}.smoke_picture == SmokePicture::Automatic);
     CHECK(Video::load(gt3r::IniDocument::parse("[video]\nsmoke_picture = full\n")).smoke_picture == SmokePicture::Full);
     CHECK(Video::load(gt3r::IniDocument::parse("[video]\nsmoke_picture = Smaller\n")).smoke_picture == SmokePicture::Smaller);
     CHECK(Video::load(gt3r::IniDocument::parse("[video]\nsmoke_picture = half\n")).smoke_picture == SmokePicture::Automatic);
-    CHECK(smaller_smoke(SmokePicture::Automatic, true) && !smaller_smoke(SmokePicture::Automatic, false));
-    CHECK(!smaller_smoke(SmokePicture::Full, true) && !smaller_smoke(SmokePicture::Full, false));
-    CHECK(smaller_smoke(SmokePicture::Smaller, true) && smaller_smoke(SmokePicture::Smaller, false));
-    // Automatic's choice where the smaller one may be drawn: in thick smoke, the thicker the more cars; kept as it thins.
-    AutomaticSmoke few, many;
-    CHECK(!few.update(0, 6) && !few.update(9.4f, 6) && few.update(9.5f, 6));
-    CHECK(few.update(5.8f, 6) && !few.update(5.6f, 6) && !few.update(9.4f, 6));
-    CHECK(!many.update(15.9f, 32) && many.update(16.0f, 32) && many.update(9.7f, 32) && !many.update(9.5f, 32));
+    CHECK(!smaller_smoke(SmokePicture::Automatic));
+    CHECK(!smaller_smoke(SmokePicture::Automatic, "full"));
+    CHECK(!smaller_smoke(SmokePicture::Automatic, "unknown"));
+    CHECK(smaller_smoke(SmokePicture::Automatic, "smaller"));
+    CHECK(!smaller_smoke(SmokePicture::Full) && !smaller_smoke(SmokePicture::Full, "smaller"));
+    CHECK(smaller_smoke(SmokePicture::Smaller) && smaller_smoke(SmokePicture::Smaller, "full"));
     gt3r::IniDocument ini;
     Video v;
     v.smoke_picture = SmokePicture::Full;
